@@ -1,0 +1,1311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>2028 广东省考 · 备考工作台</title>
+<style>
+:root{
+  --navy:#16233d; --navy2:#1f3864; --blue:#2e75b6; --blue-l:#e9f1fa;
+  --ink:#1b2430; --mut:#6b7787; --line:#e2e8f1; --bg:#f4f6fa; --card:#fff;
+  --ok:#2f7d5d; --ok-l:#e7f3ec; --warn:#b45309; --warn-l:#fdf3e3;
+  --red:#b42318; --red-l:#fbeae8; --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font:15px/1.68 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  color:var(--ink); background:var(--bg); -webkit-font-smoothing:antialiased;
+}
+a{color:var(--blue);text-decoration:none}
+button{font:inherit;cursor:pointer}
+h1,h2,h3,h4{margin:0;font-weight:700;letter-spacing:.2px}
+.app{display:flex;min-height:100vh}
+
+/* ---------- sidebar ---------- */
+.sidebar{
+  width:238px;flex:0 0 238px;position:sticky;top:0;height:100vh;overflow:auto;
+  background:linear-gradient(180deg,#16233d 0%,#1c2e51 100%);color:#c9d4e4;
+  padding:22px 14px 18px;display:flex;flex-direction:column;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 18px}
+.brand .logo{
+  width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#3b82f6,#1f3864);
+  display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;letter-spacing:0;
+}
+.brand b{display:block;color:#fff;font-size:15px;line-height:1.3}
+.brand span{display:block;font-size:11px;color:#8ea2bf;letter-spacing:.5px}
+.nav{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.nav a{
+  display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;
+  color:#c9d4e4;font-size:14px;transition:.15s;
+}
+.nav a:hover{background:rgba(255,255,255,.06);color:#fff}
+.nav a.on{background:rgba(59,130,246,.22);color:#fff;box-shadow:inset 3px 0 0 #60a5fa}
+.nav .ico{width:18px;text-align:center;font-size:13px;opacity:.9}
+.nav .cnt{margin-left:auto;font-size:11px;background:rgba(255,255,255,.12);padding:1px 7px;border-radius:9px}
+.side-foot{margin-top:auto;padding:14px 10px 0;border-top:1px solid rgba(255,255,255,.09)}
+.countdown{font-size:12px;color:#9fb2cd;line-height:1.9}
+.countdown b{color:#fff;font-size:20px;font-weight:700;letter-spacing:.5px;margin:0 3px}
+.timer{margin-top:10px;background:rgba(255,255,255,.06);border-radius:10px;padding:9px 10px}
+.timer .row{display:flex;align-items:center;justify-content:space-between}
+.timer .t{font-variant-numeric:tabular-nums;color:#fff;font-size:16px;font-weight:600}
+.timer button{
+  background:#3b82f6;border:0;color:#fff;border-radius:7px;padding:4px 10px;font-size:12px;
+}
+.timer button.pause{background:#64748b}
+.timer small{display:block;color:#8ea2bf;font-size:11px;margin-top:3px}
+
+/* ---------- main ---------- */
+.main{flex:1;min-width:0;padding:26px 32px 90px;max-width:1120px}
+.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;margin-bottom:18px}
+.page-head h1{font-size:24px;color:var(--navy)}
+.page-head .sub{color:var(--mut);font-size:13px}
+.spacer{flex:1}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;
+  font-size:12px;background:#fff;border:1px solid var(--line);color:var(--mut);
+}
+.chip.b{background:var(--blue-l);color:#1d4ed8;border-color:#cfe0f5}
+.chip.ok{background:var(--ok-l);color:var(--ok);border-color:#cfe7da}
+.chip.warn{background:var(--warn-l);color:var(--warn);border-color:#f3e0bf}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;margin-bottom:16px}
+.card.flat{padding:0;overflow:hidden}
+.card-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.card-h h2{font-size:16px;color:var(--navy)}
+.card-h .tag{font-size:11px;color:var(--mut);background:#f1f4f9;border-radius:6px;padding:2px 7px}
+.card-h .right{margin-left:auto;font-size:12px;color:var(--mut)}
+
+.grid{display:grid;gap:14px}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:980px){.g3,.g4{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){.g3,.g4{grid-template-columns:1fr}}
+
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi .lab{font-size:12px;color:var(--mut)}
+.kpi .val{font-size:24px;font-weight:700;color:var(--navy);line-height:1.3;font-variant-numeric:tabular-nums}
+.kpi .val small{font-size:12px;color:var(--mut);font-weight:500}
+
+/* hero */
+.hero{
+  background:linear-gradient(135deg,#1f3864 0%,#2e5f9e 60%,#3b82f6 120%);
+  color:#fff;border-radius:18px;padding:22px 24px;margin-bottom:16px;position:relative;overflow:hidden;
+}
+.hero:after{content:"";position:absolute;right:-60px;top:-60px;width:240px;height:240px;border-radius:50%;background:rgba(255,255,255,.07)}
+.hero .eyebrow{font-size:12px;letter-spacing:1px;color:#c7d8f2;text-transform:uppercase}
+.hero h1{font-size:26px;margin:4px 0 6px}
+.hero .dates{color:#d6e3f7;font-size:13px}
+.hero .row{display:flex;align-items:center;gap:18px;margin-top:16px;flex-wrap:wrap}
+.hero .stat{font-size:12px;color:#c7d8f2}
+.hero .stat b{display:block;color:#fff;font-size:17px;font-weight:700}
+.ring{width:86px;height:86px;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:9;stroke-linecap:round}
+.ring .bg{stroke:rgba(255,255,255,.22)}
+.ring .fg{stroke:#7dd3fc;transition:stroke-dasharray .5s}
+.ring-wrap{display:flex;align-items:center;gap:12px;margin-left:auto}
+.ring-txt{font-size:12px;color:#d6e3f7;text-align:right}
+.ring-txt b{display:block;font-size:20px;color:#fff}
+
+/* task list */
+.day{border-top:1px solid var(--line);padding:12px 0}
+.day:first-child{border-top:0}
+.day-h{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mut);margin-bottom:8px}
+.day-h b{color:var(--navy);font-size:14px}
+.day-h .done{font-size:11px;color:var(--ok);background:var(--ok-l);padding:1px 7px;border-radius:8px}
+.day-h .today{font-size:11px;color:#fff;background:var(--blue);padding:1px 8px;border-radius:8px}
+.task{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:9px;transition:.15s}
+.task:hover{background:#f7f9fc}
+.task input{margin-top:4px;width:16px;height:16px;accent-color:var(--blue);flex:0 0 auto;cursor:pointer}
+.task .body{min-width:0}
+.task .t{font-size:14px;line-height:1.5}
+.task .m{font-size:12px;color:var(--mut);margin-top:1px}
+.task.done .t{color:#9aa4b2;text-decoration:line-through}
+.task.done .m{color:#b3bcc8}
+.subj{display:inline-block;font-size:11px;padding:1px 7px;border-radius:6px;margin-right:6px;vertical-align:1px}
+.subj.xc{background:#e8f0fb;color:#1d4ed8}
+.subj.zf{background:#fbeaf5;color:#9d2c72}
+.subj.sl{background:#e9f5ee;color:#22693f}
+.subj.fp{background:#f3f0fb;color:#5b46a8}
+
+/* content blocks */
+.prose p{margin:0 0 9px}
+.prose ul,.prose ol{margin:4px 0 10px;padding-left:22px}
+.prose li{margin:4px 0}
+.prose h3{font-size:15px;color:var(--navy);margin:16px 0 8px}
+.prose h4{font-size:14px;color:var(--navy2);margin:14px 0 6px}
+.quote{
+  background:#fbfaf6;border-left:4px solid #d8c9a3;padding:12px 14px;border-radius:0 10px 10px 0;
+  font-size:14px;color:#3c3a33;line-height:1.85;margin:10px 0;
+}
+.quote .lab{font-size:11px;color:#9a8f74;letter-spacing:1px;margin-bottom:6px}
+.tip{
+  display:flex;gap:10px;background:var(--blue-l);border:1px solid #d3e3f7;border-radius:11px;
+  padding:11px 13px;margin:10px 0;font-size:13.5px;color:#1e3a5f;
+}
+.tip .k{font-weight:700;color:#1d4ed8;flex:0 0 auto}
+.warnbox{background:var(--warn-l);border:1px solid #f3e0bf;color:#7a4a10;border-radius:11px;padding:11px 13px;font-size:13.5px;margin:10px 0}
+.good{background:var(--ok-l);border:1px solid #cfe7da;color:#1f5c42;border-radius:11px;padding:11px 13px;font-size:13.5px;margin:10px 0}
+
+table.tb{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0 12px}
+table.tb th{background:#f3f6fb;color:var(--navy);text-align:left;font-weight:600;padding:8px 10px;border:1px solid var(--line)}
+table.tb td{padding:8px 10px;border:1px solid var(--line);vertical-align:top}
+table.tb tr:nth-child(even) td{background:#fafbfd}
+table.tb td.num{font-variant-numeric:tabular-nums}
+
+.ex{border:1px solid var(--line);border-radius:11px;padding:13px 15px;margin:10px 0;background:#fff}
+.ex .q{font-size:14px;margin-bottom:6px}
+.ex summary{cursor:pointer;color:var(--blue);font-size:13px;list-style:none;user-select:none}
+.ex summary::-webkit-details-marker{display:none}
+.ex summary:before{content:"▸ ";color:var(--blue)}
+.ex[open] summary:before{content:"▾ "}
+.ex .sol{margin-top:9px;padding-top:9px;border-top:1px dashed var(--line);font-size:13.5px;color:#33404f;line-height:1.8}
+.ex .sol b{color:var(--navy)}
+
+.quiz{border:1px solid var(--line);border-radius:11px;padding:13px 15px;margin:10px 0;background:#fff}
+.quiz .q{font-size:14px;margin-bottom:8px}
+.quiz .opts{display:grid;gap:4px;margin-bottom:8px}
+.quiz .opt{font-size:13.5px;color:#374151}
+.quiz .ans{display:none;margin-top:8px;padding-top:9px;border-top:1px dashed var(--line);font-size:13.5px;line-height:1.8;color:#33404f}
+.quiz.open .ans{display:block}
+.quiz .bar{display:flex;gap:8px;align-items:center}
+.btn{
+  display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;
+  color:var(--ink);border-radius:9px;padding:6px 12px;font-size:13px;transition:.15s;
+}
+.btn:hover{border-color:#bcd0ea;background:#f8fbff}
+.btn.p{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.p:hover{background:#2563a8}
+.btn.g{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.ghost{background:transparent}
+.btn.sm{padding:3px 9px;font-size:12px;border-radius:7px}
+.btn.danger{color:var(--red);border-color:#f0cfcb}
+.link{background:none;border:0;color:var(--blue);font-size:12px;padding:0}
+.link:hover{text-decoration:underline}
+
+/* forms */
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:11px}
+.field label{font-size:12px;color:var(--mut)}
+.field input,.field select,.field textarea{
+  border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;font-size:13.5px;
+  background:#fff;color:var(--ink);width:100%;
+}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:#9cc0ea;box-shadow:0 0 0 3px #e8f1fb}
+.field textarea{min-height:64px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+@media(max-width:700px){.row2,.row3{grid-template-columns:1fr}}
+
+/* wrong list */
+.wlist{display:flex;flex-direction:column}
+.witem{border-top:1px solid var(--line);padding:11px 2px}
+.witem:first-child{border-top:0}
+.witem .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--mut)}
+.witem .q{font-size:13.5px;margin-top:4px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.witem .note{font-size:13px;color:#3a4655;margin-top:3px;white-space:pre-wrap}
+.witem .acts{display:flex;gap:10px;margin-top:6px}
+.empty{text-align:center;color:#98a3b3;font-size:13px;padding:28px 10px}
+
+/* plan table */
+.ptable{width:100%;border-collapse:collapse;font-size:13px}
+.ptable th{position:sticky;top:0;background:#f3f6fb;color:var(--navy);text-align:left;font-weight:600;padding:9px 10px;border-bottom:1px solid var(--line);z-index:2}
+.ptable td{padding:8px 10px;border-bottom:1px solid #eef2f7;vertical-align:top}
+.ptable tr.cur td{background:#f0f7ff}
+.ptable tr:hover td{background:#f8fafd}
+.ptable .wk{font-weight:700;color:var(--navy)}
+.ptable .hx,.ptable .zf,.ptable .sl{max-width:250px;color:#39424f;line-height:1.5}
+.mini{height:6px;border-radius:4px;background:#eef1f6;overflow:hidden;min-width:64px}
+.mini i{display:block;height:100%;background:linear-gradient(90deg,#60a5fa,#2e75b6);border-radius:4px}
+.pill{font-size:11px;padding:1px 7px;border-radius:8px;background:#f1f4f9;color:var(--mut);white-space:nowrap}
+.pill.p1{background:#e8eefb;color:#2f4c8a}
+.pill.p2{background:#e3f0fb;color:#1d5b91}
+.pill.p3{background:#e6eefc;color:#1f3864}
+.pill.p4{background:#fdf0e3;color:#9a5b12}
+.pill.p5{background:#fbe9e7;color:#a3261b}
+
+.toast{
+  position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  background:#132033;color:#fff;padding:9px 18px;border-radius:99px;font-size:13px;transition:.25s;z-index:99;
+  box-shadow:0 10px 30px rgba(15,23,42,.25);
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.err{background:#8f1d14}
+
+.section-nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.section-nav a{font-size:12.5px;padding:5px 11px;border-radius:99px;background:#fff;border:1px solid var(--line);color:#41506a}
+.section-nav a:hover{border-color:#bcd0ea;color:var(--blue)}
+
+.hr{height:1px;background:var(--line);margin:16px 0}
+.muted{color:var(--mut)}
+.small{font-size:12px}
+.center{text-align:center}
+.nowrap{white-space:nowrap}
+
+.card.gate{background:linear-gradient(90deg,#f1f7ff,#fff);border-left:4px solid var(--blue)}
+.task.goal{padding:11px 10px}
+.task.goal .t{font-weight:600}
+.task.goal .m{color:#5d6b7e;font-size:12.5px;margin-top:2px}
+
+@media print{
+  .sidebar,.toast,.btn,.link,.section-nav{display:none!important}
+  .main{margin:0;padding:0;max-width:none}
+  .card{break-inside:avoid;border:1px solid #ddd}
+  body{background:#fff}
+  .hero{background:#1f3864!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">粤</div>
+      <div><b>省考备考台</b><span>2028 · GUANGDONG</span></div>
+    </div>
+
+    <nav class="nav">
+      <a href="#/week" data-nav="week"><span class="ico">◉</span>本周里程碑</a>
+      <a href="#/plan" data-nav="plan"><span class="ico">▤</span>51 周计划</a>
+      <a href="#/pack" data-nav="pack"><span class="ico">✦</span>学习包</a>
+      <a href="#/wrong" data-nav="wrong"><span class="ico">✎</span>错题本<span class="cnt" id="wrongCount">0</span></a>
+      <a href="#/mock" data-nav="mock"><span class="ico">◔</span>模考记录</a>
+      <a href="#/data" data-nav="data"><span class="ico">⤓</span>数据与备份</a>
+    </nav>
+
+    <div class="side-foot">
+      <div class="countdown" id="countdown"></div>
+      <div class="timer">
+        <div class="row">
+          <div><div class="t" id="timerTxt">00:00</div><small id="timerSub">今日累计</small></div>
+          <button id="timerBtn">计时</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main" id="main"></main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   0. 常量与数据
+   ============================================================ */
+const START = "2026-12-14";
+const EXAM  = "2027-12-05";
+const TOTAL_WEEKS = 51;
+const KEY = "gdgk2028.v1";
+
+const PHASES = [
+  { name: "一 打基础", s: 1, e: 11, color: "p1", desc: "系统学六大模块，执法卷建法律框架" },
+  { name: "二 专项强化", s: 12, e: 28, color: "p2", desc: "分模块刷题＋错题本，执法卷六法二轮" },
+  { name: "三 整卷模考", s: 29, e: 42, color: "p3", desc: "每周整卷，固定答题顺序" },
+  { name: "四 公告报名", s: 43, e: 48, color: "p4", desc: "重筛岗、报名、锁定卷种" },
+  { name: "五 冲刺", s: 49, e: 51, color: "p5", desc: "真题回顾、错题三刷、全真模考" }
+];
+
+const WEEKS = [
+["资料分析：增长率与比重","法治理论：习近平法治思想、法治政府建设纲要","读 2 套广东申论二真题（拆题），概括 2 道",23,"开工周：先做 1 套行测摸底"],
+["资料分析：平均数、倍数、指数","宪法：国家机构与选举制度","概括 2 道（15 分钟/道）",23,""],
+["资料分析：速算专项＋20 题限时","宪法：公民基本权利；公务员法：处分与申诉","概括 2 道＋素材 2 条",23,"12/31 月度复盘"],
+["判断：图形推理（位置/样式/属性/数量）","行政法总论：基本原则与行政主体","概括 2 道",23,""],
+["判断：定义判断＋类比推理；数字推理第 1 周（五类数列）","行政处罚法：种类、管辖、适用","概括 2 道＋素材 2 条",23,""],
+["判断：逻辑判断（翻译、真假、日常结论）；数字推理第 2 周","行政处罚法：程序、听证、当场处罚","申论二第 1 套（拆题）",23,""],
+["判断：加强削弱＋科学推理启动；数字推理第 3 周（限时 5 题/4 分钟）","行政处罚法：执行与法律责任","对策 2 道",23,"1/31 月度复盘"],
+["言语：逻辑填空（高频成语 60 个）","行政许可法：设定权限、实施机关","对策 2 道",23,"春节月：忙就按保底档"],
+["言语：片段阅读（主旨、意图、细节）","行政许可法：程序、听证、撤销撤回","大作文提纲 1 篇",23,""],
+["数量：工程、行程、经济利润","行政强制法：种类、查封扣押、冻结","申论二 1 套（限时 150 分钟）",23,""],
+["数量：排列组合、几何、容斥＋混合套题","行政强制法：强制执行程序","阶段复盘＋错题整理",23,"阶段一验收"],
+["资料 200 题（限时）","行政处罚法二轮＋120 题","对策 2 道",25,""],
+["判断 200 题（图推/定义）","行政许可法二轮＋80 题","对策 2 道",25,""],
+["判断 200 题（逻辑）","行政强制法二轮＋120 题","贯彻 1 道",25,""],
+["言语 150 题＋资料 100 题","行政法错题回查","贯彻 1 道",25,""],
+["混合 150 题＋整卷 1 套","民法典：总则、合同、侵权（80 题）","申论二 1 套",25,"3/31 月度复盘"],
+["言语 200 题","行政复议法二轮：受案范围与管辖","对策 2 道",25,""],
+["数量 100 题＋资料 150 题","行政复议法二轮：程序与决定（130 题）","贯彻 2 道",25,""],
+["判断 200 题","行政诉讼法二轮：受案范围、管辖、被告","大作文提纲 1 篇",25,""],
+["资料 200 题","行政诉讼法二轮：举证、判决（110 题）","申论二 1 套",25,""],
+["政治理论：时政专题（上）","国家赔偿法二轮（70 题）","概括 2 道",25,"4/30 月度复盘"],
+["常识串讲＋100 题","行政法总论＋错题回查","大作文 1 篇（40 分钟）",25,""],
+["整卷 1 套＋复盘","法治理论与时政专题（新法）","对策 2 道",25,""],
+["弱项专项（按错题统计）","专门法：市场监管、食品安全","贯彻 1 道",25,""],
+["混合 200 题","三年真题一刷：处罚/许可/强制","申论二 1 套",25,"5/31 月度复盘"],
+["整卷 2 套","三年真题一刷：复议/诉讼/赔偿","大作文提纲 1 篇",25,""],
+["错题三刷","三年真题一刷：宪法/民法典/公务员法","概括 2 道",25,""],
+["整卷 1 套＋月度复盘","客观题 200 题混合","申论二 1 套（限时）",25,"阶段二验收：整卷 ≥62"],
+["整卷 1 套＋资料专项","整套限时 1 套","申论二 1 套",25,""],
+["整卷 1 套＋判断专项","整套限时 1 套","大作文 1 篇",25,""],
+["整卷 1 套＋言语专项","真题二刷：处罚/许可","申论二 1 套",25,""],
+["整卷 1 套＋数量专项","整套限时 1 套","大作文提纲 1 篇",25,""],
+["整卷 1 套＋政治专项","真题二刷：强制/复议","申论二 1 套",25,""],
+["整卷 1 套＋弱项","整套限时 1 套","大作文 1 篇",25,""],
+["整卷 1 套","真题二刷：诉讼/赔偿","申论二 1 套",25,""],
+["整卷 1 套","整套限时 1 套","大作文 1 篇",25,""],
+["整卷 1 套","案例题专项 30 道","申论二 1 套",25,""],
+["整卷 1 套","整套限时 1 套","大作文 1 篇",25,""],
+["整卷 1 套","新法新规＋错题","申论二 1 套",25,""],
+["整卷 1 套","整套限时 1 套","大作文 1 篇",25,""],
+["整卷 1 套","整套 1 套＋客观题 ≥78% 验收","申论二 1 套",25,""],
+["整卷 1 套＋阶段复盘","整套 1 套＋错题归类","申论二 1 套（阶段验收）",25,"阶段三验收：行测 ≥70"],
+["整卷 1 套（维持）","新法跟进","切换评估：对比两岗竞争比",20,""],
+["整卷 1 套","考点默写第 1 遍","申论二 1 套",20,""],
+["整卷 1 套＋公告后重筛岗","错题回查","卷种锁定",20,"10 月中旬公告：3 天内重筛岗"],
+["整卷 1 套","整套 1 套","按锁定卷种训练",20,""],
+["整卷 1 套＋报名","默写第 2 遍","申论二 1 套",20,"11 月初报名：第 2 天提交"],
+["整卷 1 套＋报名材料核对","整套 1 套","保温",20,"缴费确认、打印准考证"],
+["近 5 年真题回顾＋整卷 1 套","必背清单默写第 1 遍","保温 1 套",28,""],
+["全真模考 2 次（上午 9:00）","整套限时 1 次","—",28,""],
+["考试周：错题三刷、只看必背清单","必背清单默写第 2 遍","考前调整",20,"12-05 笔试（预计）"]
+];
+
+/* ---------- 第 1 周：学习包 ---------- */
+const CONTENT = {
+1: {
+  pack: { sections: [
+    { id: "s1", nav: "资料分析", title: "一、资料分析：增长率与比重", blocks: [
+      { t: "p", x: "本周只盯两件事：<b>增长率的三个变形</b>和<b>比重的变化</b>。广东行测资料分析 20 题里，这两类通常占 12 题以上；练熟这两块，正确率就能从 50% 拉到 80%。" },
+      { t: "p", x: "目标：本周末单篇 5 题限时 6 分钟，正确率 75% 以上。做不到不丢人，但要记录差在哪一步——是找不到数、列错式，还是算太慢。" },
+      { t: "h", x: "1. 四个必须背下来的公式" },
+      { t: "table", head: ["你要算什么", "公式", "题干长什么样"], rows: [
+        ["增长率", "r = 现期 ÷ 基期 − 1 = 增长量 ÷ 基期", "「同比增长百分之几」"],
+        ["基期", "基期 = 现期 ÷ (1 + r)", "「上年（上年同期）是多少」"],
+        ["增长量", "增长量 = 现期 − 基期 = 现期 × r ÷ (1 + r)", "「比上年增加多少」"],
+        ["比重", "比重 = 部分 ÷ 整体", "「占……的比重」"],
+        ["比重变化", "现期比重 × (部分增速 − 整体增速) ÷ (1 + 部分增速)", "「比重比上年上升/下降几个百分点」"],
+        ["间隔增长率", "r = r₁ + r₂ + r₁ × r₂", "「2026 年比 2024 年增长」"],
+        ["平均数增长率", "(总量增速 − 份数增速) ÷ (1 + 份数增速)", "「人均（单位面积）增长」"]
+      ]},
+      { t: "tip", k: "先判断再计算", x: "比重变化题永远先比增速：部分增速 > 整体增速 → 比重上升，反之下降。先排除两个选项，再算幅度，比直接硬算快 30 秒。" },
+      { t: "h", x: "2. 三个速算动作" },
+      { t: "ol", x: [
+        "<b>截位直除</b>：分母截前 3 位、分子截前 3 位，先算首位；选项差距大（首两位不同）截 2 位就够。例：4 860 ÷ 1.068 → 4 860 ÷ 107 ≈ 45.4。",
+        "<b>分数比较</b>：分子大、分母小者大；接近时「化同」（把分母化成一样）或「差分」（用差分数和较小分数比）。",
+        "<b>特殊分数</b>：把百分数换成分数，乘法变除法。增长 12.5% 就是 ×9/8；下降 12.5% 就是 ×8/9。"
+      ]},
+      { t: "table", head: ["分数", "百分数", "分数", "百分数"], rows: [
+        ["1/6", "16.7%", "1/11", "9.1%"],
+        ["1/7", "14.3%", "1/12", "8.3%"],
+        ["1/8", "12.5%", "1/13", "7.7%"],
+        ["1/9", "11.1%", "1/14", "7.1%"],
+        ["1/10", "10%", "1/15 ≈ 1/16", "6.7% / 6.25%"]
+      ]},
+      { t: "h", x: "3. 四道例题（先自己做，再看解析）" },
+      { t: "ex", items: [
+        { q: "2026 年某市规上工业增加值 4 860 亿元，比上年增长 6.8%。2025 年约为多少亿元？", sol: "<b>求基期</b>：4 860 ÷ (1 + 6.8%) = 4 860 ÷ 1.068。<br>截位：4 860 ÷ 107 ≈ 45.4，还原量级约 4 540。<br>精确值 4 551，选最接近的 4 550。<br><b>要点</b>：除以 1.0x 时，结果一定比现期小，先排除大于 4 860 的选项。" },
+        { q: "2026 年某市快递业务量 38.5 亿件，同比增长 25%。比上年增加约多少亿件？", sol: "<b>求增长量</b>：38.5 × 25% ÷ 1.25 = 38.5 ÷ 5 = 7.7 亿件。<br><b>陷阱</b>：38.5 × 25% = 9.6，这是把现期当基期算的错法，选项里一定放了这个数。<br><b>口诀</b>：增长量 = 现期 × r ÷ (1+r)，增长率是 1/n 时，增长量 = 现期 ÷ (n+1)。" },
+        { q: "2026 年某区第三产业增加值 2 340 亿元，增长 9.2%；全区 GDP 5 850 亿元，增长 7.1%。第三产业占 GDP 的比重比上年约怎么变？", sol: "<b>第一步判方向</b>：部分增速 9.2% > 整体增速 7.1% → 比重上升，直接排除两个「下降」选项。<br><b>第二步算幅度</b>：现期比重 = 2 340 ÷ 5 850 = 40%；幅度 = 40% × (9.2% − 7.1%) ÷ (1 + 9.2%) = 40% × 2.1 ÷ 109.2 ≈ 0.77。<br>即约上升 0.8 个百分点。<br><b>要点</b>：问的是「百分点」不是「%」，答题时别被单位骗。" },
+        { q: "某市旅游收入 2025 年比 2024 年增长 12%，2026 年比 2025 年增长 15%。2026 年比 2024 年增长约多少？", sol: "<b>间隔增长率</b>：12% + 15% + 12% × 15% = 27% + 1.8% = 28.8%。<br><b>陷阱</b>：直接加得 27%，选项里必有；漏掉交叉项是这一题型的唯一失分点。<br><b>速记</b>：两个增速都小于 20% 时，交叉项大约是两数乘积，量级 1—4 个百分点，不能忽略。" }
+      ]},
+      { t: "h", x: "4. 四个易错点" },
+      { t: "ul", x: [
+        "「增长量」不是「现期 × 增长率」，必须除以 (1+r)。",
+        "「比重变化」问百分点，不是百分比；「增长率变化」问的才是百分点。",
+        "间隔增长率别忘交叉项 r₁ × r₂。",
+        "一篇超过 6 分钟立即跳——资料分析是「抢时间」的模块，不是「做难题」的模块。"
+      ]},
+      { t: "h", x: "5. 自测（做完再看答案）" },
+      { t: "quiz", items: [
+        { q: "2026 年某市规上工业增加值 4 860 亿元，比上年增长 6.8%。2025 年约为：", opts: ["A. 4 510 亿元", "B. 4 550 亿元", "C. 4 590 亿元", "D. 4 630 亿元"], a: "B", sol: "4 860 ÷ 1.068 ≈ 4 551，选 B。截位后 4 860 ÷ 107 ≈ 45.4，量级还原 4 540 左右，与 B 最接近。" },
+        { q: "2026 年某市快递业务量 38.5 亿件，同比增长 25%，比上年增加约：", opts: ["A. 7.7 亿件", "B. 9.6 亿件", "C. 11.2 亿件", "D. 12.8 亿件"], a: "A", sol: "38.5 × 25% ÷ 1.25 = 7.7，选 A。B 是 38.5 × 25%，属于把现期当基期的典型错法。" },
+        { q: "2026 年某区第三产业增加值 2 340 亿元，增长 9.2%；全区 GDP 5 850 亿元，增长 7.1%。第三产业占 GDP 的比重比上年约：", opts: ["A. 上升 0.8 个百分点", "B. 下降 0.8 个百分点", "C. 上升 1.6 个百分点", "D. 下降 1.6 个百分点"], a: "A", sol: "部分增速 > 整体增速 → 上升，排除 B、D。幅度 = 40% × 2.1 ÷ 109.2 ≈ 0.77，约 0.8 个百分点，选 A。" },
+        { q: "某市旅游收入 2025 年比 2024 年增长 12%，2026 年比 2025 年增长 15%。2026 年比 2024 年增长约：", opts: ["A. 27%", "B. 28.8%", "C. 30.2%", "D. 32.5%"], a: "B", sol: "12% + 15% + 12% × 15% = 28.8%，选 B。选 A 说明漏了交叉项。" }
+      ]}
+    ]},
+    { id: "s2", nav: "法治理论", title: "二、法治理论：十一个坚持与法治政府纲要", blocks: [
+      { t: "p", x: "执法卷 150 道真题里，法治理论与时政占 <b>23.3%</b>，而且是纯记忆分——背了就有，不背就零。本周只背两块骨架，别贪多。" },
+      { t: "h", x: "1. 习近平法治思想：十一个坚持" },
+      { t: "ol", x: [
+        "坚持党对全面依法治国的领导",
+        "坚持以人民为中心",
+        "坚持中国特色社会主义法治道路",
+        "坚持依宪治国、依宪执政",
+        "坚持在法治轨道上推进国家治理体系和治理能力现代化",
+        "坚持建设中国特色社会主义法治体系",
+        "坚持依法治国、依法执政、依法行政共同推进，法治国家、法治政府、法治社会一体建设",
+        "坚持全面推进科学立法、严格执法、公正司法、全民守法",
+        "坚持统筹推进国内法治和涉外法治",
+        "坚持建设德才兼备的高素质法治工作队伍",
+        "坚持抓住领导干部这个「关键少数」"
+      ]},
+      { t: "tip", k: "记忆口诀", x: "党—人民—道路—宪法—治理—体系—三共同—四环节—内外—队伍—关键少数。有空就念一遍，念到不看纸也能说全 11 条为止。" },
+      { t: "h", x: "2. 法治政府建设实施纲要（2021—2025 年）" },
+      { t: "p", x: "<b>总目标</b>：到 2025 年，政府行为全面纳入法治轨道，职责明确、依法行政的政府治理体系日益健全。" },
+      { t: "table", head: ["八个体系", "一句话记忆"], rows: [
+        ["政府机构职能体系", "权责清单、简政放权"],
+        ["依法行政制度体系", "立法与规范性文件管理"],
+        ["行政决策制度体系", "公众参与、专家论证、风险评估、合法性审查、集体讨论"],
+        ["行政执法工作体系", "执法体制改革、三项制度"],
+        ["突发事件应对体系", "应急法治"],
+        ["社会矛盾纠纷行政预防调处化解体系", "复议、调解、信访法治化"],
+        ["行政权力制约和监督体系", "内部监督＋外部监督"],
+        ["法治政府建设科技保障体系", "数字政府、数据共享"]
+      ]},
+      { t: "warn", x: "别把「法治政府八个体系」和「中国特色社会主义法治体系五个体系」（完备的法律规范体系、高效的法治实施体系、严密的法治监督体系、有力的法治保障体系、完善的党内法规体系）混在一起——这是执法卷最爱设的干扰项。" },
+      { t: "h", x: "3. 自测（8 题）" },
+      { t: "quiz", items: [
+        { q: "习近平法治思想的核心要义，集中体现为：", opts: ["A. 十个明确", "B. 十一个坚持", "C. 十四个坚持", "D. 十六个方面"], a: "B", sol: "「十一个坚持」。十个明确、十四个坚持是习近平新时代中国特色社会主义思想的其他概括，注意区分。" },
+        { q: "全面依法治国的总目标是：", opts: ["A. 建设中国特色社会主义法治体系、建设社会主义法治国家", "B. 实现国家治理体系和治理能力现代化", "C. 建设法治政府", "D. 形成完备的法律规范体系"], a: "A", sol: "总目标是 A。B 是全面深化改革的总目标，C 是法治政府建设的目标，D 是「五个体系」之一。" },
+        { q: "全面依法治国的根本保证是：", opts: ["A. 人民当家作主", "B. 党的领导", "C. 依法治国", "D. 依宪治国"], a: "B", sol: "党的领导是社会主义法治最根本的保证，也是最本质的特征。" },
+        { q: "「坚持依法治国、依法执政、依法行政共同推进」，下一句是：", opts: ["A. 法治国家、法治政府、法治社会一体建设", "B. 科学立法、严格执法、公正司法、全民守法", "C. 有法可依、有法必依、执法必严、违法必究", "D. 依法治国和以德治国相结合"], a: "A", sol: "「三共同、三一体」是同一句话。B 是「四环节」，属于另一条，别串。" },
+        { q: "《法治政府建设实施纲要（2021—2025 年）》提出，到 2025 年：", opts: ["A. 基本建成法治政府", "B. 政府行为全面纳入法治轨道", "C. 建成法治社会", "D. 实现国家治理现代化"], a: "B", sol: "纲要原文目标：政府行为全面纳入法治轨道。A「基本建成法治政府」是 2020 年纲要的提法，属常见混淆项。" },
+        { q: "下列不属于《纲要》「健全八个体系」的是：", opts: ["A. 健全政府机构职能体系", "B. 健全依法行政制度体系", "C. 健全党内法规体系", "D. 健全法治政府建设科技保障体系"], a: "C", sol: "党内法规体系属于「中国特色社会主义法治体系」的五个体系，不在法治政府八个体系里。" },
+        { q: "习近平法治思想强调要抓住的「关键少数」是：", opts: ["A. 法官检察官", "B. 律师", "C. 领导干部", "D. 一线执法人员"], a: "C", sol: "领导干部是全面依法治国的「关键少数」。" },
+        { q: "在我国法律体系中，具有最高法律效力的是：", opts: ["A. 法律", "B. 行政法规", "C. 宪法", "D. 地方性法规"], a: "C", sol: "宪法是国家的根本法，具有最高法律效力，一切法律、行政法规、地方性法规都不得同宪法相抵触。" }
+      ]}
+    ]},
+    { id: "s3", nav: "申论二", title: "三、申论二：概括题怎么找点", blocks: [
+      { t: "p", x: "概括题是申论的地基，也是唯一能靠「流程」稳定拿分的题型。四步走：<b>审题 → 找点 → 合并 → 分条</b>。" },
+      { t: "ol", x: [
+        "<b>审题</b>（1 分钟）：圈出「作答对象」（问题/原因/做法/成效）、「范围」（哪几则材料）、「字数」。对象错了，写得再好也是零分。",
+        "<b>找点</b>（8 分钟）：逐段读，用铅笔在材料里划关键词。优先划：负面表述（不足、缺乏、滞后）、数字、主体、动宾短语。",
+        "<b>合并</b>（3 分钟）：同义项合并，按「主体」或「维度」（机制、人员、资金、技术、群众）归类，一般 4—6 条。",
+        "<b>分条</b>（5 分钟）：每条写「小标题＋具体表现」，序号用「一是/二是」或「1./2.」，总字数压在要求内。"
+      ]},
+      { t: "quote", lab: "材料（练习用，约 320 字）", x: "近年来，S 市全面推行网格化管理，将全市划分为 1.2 万个网格，配备专兼职网格员 2.6 万名，大量矛盾纠纷在网格内化解。但记者调查发现，网格化运行中仍存在一些问题。网格员承担事项多达 200 余项，既有信息采集、隐患排查，也有各类报表填报，不少网格员反映「一天到晚在填表」。居民反映的问题上报后，需经社区、街道、区三级流转，有的问题半个月没有回音。多个部门各自建系统、各自要数据，同一户信息要在不同平台重复录入。考核主要看台账是否齐全、照片是否规范，群众满意度权重偏低。此外，网格员多为兼职，流动性大，专业培训不足，遇到复杂纠纷往往「只能上报、不会处理」。部分居民表示，除了偶尔上门登记，很少见到网格员，参与社区事务的渠道也不多。" },
+      { t: "p", x: "<b>作答要求</b>：概括 S 市网格化管理存在的主要问题。不超过 200 字。（先自己写，再往下看）" },
+      { t: "good", x: "<b>参考答案</b>：一是事项过多、负担过重，网格员承担 200 余项事项，报表填报繁重；二是流转不畅、办理低效，问题须经三级流转，反馈不及时；三是数据壁垒、重复录入，部门系统各自为政；四是考核偏差，重台账痕迹、轻群众满意度；五是队伍薄弱，兼职为主、流动性大、培训不足；六是群众参与不足，见面率低、渠道少。" },
+      { t: "table", head: ["踩分点", "对应材料", "分值"], rows: [
+        ["事项过多、报表负担重（200 余项）", "第 3 句", "3—4 分"],
+        ["三级流转、办理慢、无回音", "第 4 句", "3—4 分"],
+        ["数据不共享、重复录入", "第 5 句", "3—4 分"],
+        ["考核重痕迹、轻满意度", "第 6 句", "3 分"],
+        ["队伍兼职、流动大、培训不足", "第 7 句", "3 分"],
+        ["群众参与少、渠道少", "第 8 句", "2—3 分"],
+        ["分条清晰、字数合规、有总括", "整体", "2—3 分"]
+      ]},
+      { t: "tip", k: "概括题的三条铁律", x: "① 不写对策（问问题就只写问题）；② 不写评价（「令人担忧」不得分）；③ 每条都要有材料里的具体词（200 余项、三级流转、重复录入），空话不给分。" },
+      { t: "p", x: "<b>第二道练习</b>：用你手上的广东申论二真题（任选 2022—2026 年一套），做其中的概括题，限时 20 分钟；写完后只做一件事——把参考答案的要点逐个圈出来，数自己踩中几个。" }
+    ]},
+    { id: "s4", nav: "使用说明", title: "四、这一周怎么用", blocks: [
+      { t: "ul", x: [
+        "<b>顺序自定</b>：三个里程碑一周内完成即可，先做哪个都行。唯一建议先把摸底卷做掉——它决定你后面怎么分配精力。",
+        "<b>时间自定</b>：参考投入见上方，不必精确到天；可以拆成 4—8 次，也可以周末集中做。时间紧就砍到 10 小时左右，只做三个里程碑的核心部分，别硬撑。",
+        "<b>记录</b>：完成一个里程碑就打一个勾；错题当场记，只写「错因＋正确思路」，不抄题干。",
+        "<b>周日</b>：花 10 分钟填周复盘（四个问题），再看一眼下周的三个里程碑。"
+      ]},
+      { t: "warn", x: "这一周不要做的事：不要同时开两门行测课；不要为资料分析买第二本教材；不要因为摸底卷分数低就换目标岗位——第一次模考的意义是「知道起点」，不是「预测结果」。" }
+    ]}
+  ]}
+},
+2: { points: [
+  "资料分析：平均数、倍数、指数——重点练「平均数增长率」和「倍数与增长率互换」。",
+  "宪法：国家机构（人大、政府、监察委、法检的产生与任期）＋选举制度（18 周岁、直接选举与间接选举）。",
+  "申论二：概括 2 道，限时 15 分钟/道；开始建素材本（每周 2 条）。",
+  "行测保持每周 5 篇资料分析，别断线。"
+]},
+3: { points: [
+  "资料分析：速算专项＋20 题限时，目标单篇 6 分钟内完成。",
+  "宪法：公民基本权利六大类；公务员法：处分期间 6/12/18/24 个月、复核 30 日。",
+  "申论二：概括 2 道＋素材 2 条；月底做一次月度复盘。",
+  "12/31 月度复盘：看完成率、错因分布，调整下月计划。"
+]},
+4: { points: [
+  "判断推理：图形推理五大规律（位置、样式、属性、数量、空间），本周 100 题左右。",
+  "行政法总论：基本原则、行政主体、行政行为效力——这是后面六部法的地基。",
+  "申论二：概括 2 道；开始每周固定 1 次「读材料」训练。",
+  "行测：资料分析降为每周 3—5 篇维持，时间让给判断。"
+]}
+};
+
+/* ============================================================
+   1. 工具函数
+   ============================================================ */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const pad2 = n => String(n).padStart(2, "0");
+const iso = d => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+const todayISO = () => iso(new Date());
+function parseISO(s) { const a = s.split("-").map(Number); return new Date(a[0], a[1] - 1, a[2]); }
+function addDays(d, n) { const x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+function fmtShort(s) { const d = parseISO(s); return (d.getMonth() + 1) + "/" + d.getDate(); }
+function md(s) { const d = parseISO(s); return pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+function fmtCN(s) { const d = parseISO(s); return (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 周" + "日一二三四五六"[d.getDay()]; }
+function weekStart(n) { return addDays(parseISO(START), 7 * (n - 1)); }
+function weekEnd(n) { return addDays(weekStart(n), 6); }
+function weekISO(n) { return [iso(weekStart(n)), iso(weekEnd(n))]; }
+function phaseOf(n) { for (const p of PHASES) if (n >= p.s && n <= p.e) return p; return PHASES[0]; }
+function currentWeek() {
+  const t = todayISO();
+  if (t <= START) return 1;
+  const diff = Math.floor((parseISO(t) - parseISO(START)) / 86400000);
+  return Math.max(1, Math.min(TOTAL_WEEKS, Math.floor(diff / 7) + 1));
+}
+function daysToExam() { return Math.round((parseISO(EXAM) - parseISO(todayISO())) / 86400000); }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+const SUBJ = {
+  xc: { name: "行测", cls: "xc" },
+  zf: { name: "执法卷", cls: "zf" },
+  sl: { name: "申论二", cls: "sl" },
+  fp: { name: "复盘", cls: "fp" }
+};
+function subjTag(s) {
+  const x = SUBJ[s] || SUBJ.fp;
+  return '<span class="subj ' + x.cls + '">' + x.name + "</span>";
+}
+
+/* ============================================================
+   2. 状态
+   ============================================================ */
+const DEFAULT_STATE = { v: 1, tasks: {}, time: {}, wrong: [], mocks: [], reviews: {} };
+let S = loadState();
+let storageOK = true;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    const o = JSON.parse(raw);
+    return Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), o);
+  } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; }
+  catch (e) { storageOK = false; }
+}
+
+function toast(msg, isErr) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.className = "toast on" + (isErr ? " err" : "");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.className = "toast"; }, 1900);
+}
+
+/* ============================================================
+   3. 任务单元
+   ============================================================ */
+function unitsOf(w) {
+  const row = WEEKS[w - 1];
+  return [
+    { id: "w" + w + "-xc", s: "xc", t: row[0], day: null },
+    { id: "w" + w + "-zf", s: "zf", t: row[1], day: null },
+    { id: "w" + w + "-sl", s: "sl", t: row[2], day: null }
+  ];
+}
+function isDone(id) { return !!(S.tasks[id] && S.tasks[id].done); }
+function weekStats(w) {
+  const u = unitsOf(w);
+  const d = u.filter(x => isDone(x.id)).length;
+  return { done: d, total: u.length, pct: u.length ? d / u.length : 0 };
+}
+function overallStats() {
+  let done = 0, total = 0;
+  for (let w = 1; w <= TOTAL_WEEKS; w++) { const s = weekStats(w); done += s.done; total += s.total; }
+  return { done, total, pct: total ? done / total : 0 };
+}
+function streak() {
+  const days = new Set(Object.values(S.tasks).filter(t => t.done && t.at).map(t => t.at));
+  let n = 0, d = parseISO(todayISO());
+  if (!days.has(iso(d))) d = addDays(d, -1);
+  while (days.has(iso(d))) { n++; d = addDays(d, -1); }
+  return n;
+}
+function totalMinutes() {
+  return Object.values(S.time || {}).reduce((a, b) => a + (b || 0), 0);
+}
+
+/* ============================================================
+   4. 渲染：通用
+   ============================================================ */
+const main = $("#main");
+
+function blockHTML(b) {
+  switch (b.t) {
+    case "p": return "<p>" + b.x + "</p>";
+    case "h": return "<h3>" + b.x + "</h3>";
+    case "ul": return "<ul>" + b.x.map(i => "<li>" + i + "</li>").join("") + "</ul>";
+    case "ol": return "<ol>" + b.x.map(i => "<li>" + i + "</li>").join("") + "</ol>";
+    case "tip": return '<div class="tip"><span class="k">' + (b.k || "提示") + "</span><div>" + b.x + "</div></div>";
+    case "warn": return '<div class="warnbox">' + b.x + "</div>";
+    case "good": return '<div class="good">' + b.x + "</div>";
+    case "quote": return '<div class="quote"><div class="lab">' + (b.lab || "材料") + "</div>" + b.x + "</div>";
+    case "table":
+      return '<table class="tb"><thead><tr>' + b.head.map(h => "<th>" + h + "</th>").join("") +
+        "</tr></thead><tbody>" + b.rows.map(r => "<tr>" + r.map(c => "<td>" + c + "</td>").join("") + "</tr>").join("") +
+        "</tbody></table>";
+    case "ex":
+      return b.items.map((e, i) =>
+        '<div class="ex"><div class="q"><b>例 ' + (i + 1) + "</b>　" + e.q + "</div>" +
+        "<details><summary>看解析</summary><div class=\"sol\">" + e.sol + "</div></details></div>").join("");
+    case "quiz":
+      return b.items.map((q, i) => {
+        const qid = b.qid + "-" + (i + 1);
+        return '<div class="quiz" id="' + qid + '"><div class="q"><b>' + (i + 1) + ".</b>　" + q.q + "</div>" +
+          '<div class="opts">' + q.opts.map(o => '<div class="opt">' + o + "</div>").join("") + "</div>" +
+          '<div class="bar"><button class="btn sm" data-act="rev" data-target="' + qid + '">看答案</button>' +
+          '<button class="link" data-act="q2w" data-subj="' + (b.subj || "zf") + '" data-mod="' + esc(b.mod || "") +
+          '" data-q="' + esc(q.q + " 【" + q.opts.join(" ") + "】") + '">记入错题</button></div>' +
+          '<div class="ans"><b>答案：' + q.a + "</b><br>" + q.sol + "</div></div>";
+      }).join("");
+    default: return "";
+  }
+}
+
+/* 阶段验收（只在这几周出现） */
+const GATES = {
+  11: { title: "阶段一验收", desc: "资料分析 ≥80%、判断 ≥70%、言语 ≥70%；能默画行政法体系图。达标再往下走，不达标补 1—2 周。" },
+  28: { title: "阶段二验收", desc: "行测整卷 ≥62；执法卷客观题 ≥70%；申论二 ≥60。" },
+  42: { title: "阶段三验收", desc: "行测连续三次 ≥70；执法整卷 ≥70；申论二 ≥65。" },
+  48: { title: "报名完成", desc: "报名成功、缴费确认、卷种锁定；接下来只剩调状态。" },
+  51: { title: "笔试周", desc: "2027-12-05（预计）。这一周只做三件事：看错题本、默写必背清单、把作息调到考试时间。" }
+};
+
+/* 有余力再做：按阶段给几条，不追踪、不做也不影响进度 */
+const EXTRAS = {
+  p1: ["数字推理 10 题找手感", "素材 2 条（基层治理 / 数字赋能）", "时政 3 条", "读 1 篇申论范文"],
+  p2: ["错题回看 20 道", "读 1 篇申论范文", "时政 3 条", "数字推理 25 题"],
+  p3: ["错题三刷 1 次", "弱项加练 1 套", "素材 2 条"],
+  p4: ["翻一遍错题本", "默写必背清单 1 遍"],
+  p5: ["只看错题本与必背清单", "把作息调到考试时间"]
+};
+
+/* 每个里程碑的「达标」标准：按关键词给一句可验证的话 */
+const CRIT = {
+  xc: [
+    [/摸底/, "摸底卷有分数，知道自己的起点"],
+    [/全真模考/, "按考试时段全真做两次，分数稳定"],
+    [/整卷/, "限时 90 分钟，达到阶段目标分（含涂卡）"],
+    [/真题回顾/, "近 5 年真题过一遍，重点看错题"],
+    [/错题/, "错题三刷，同类不再错"],
+    [/资料/, "单篇 5 题 6 分钟内，正确率 ≥80%"],
+    [/图形/, "图形题 30 秒内决断，正确率 ≥70%"],
+    [/判断/, "正确率 ≥70%"],
+    [/言语/, "正确率 ≥75%"],
+    [/数量|数字推理/, "数字推理 5 题对 4；数学运算只做会做的"],
+    [/政治/, "多选题不丢分"],
+    [/常识/, "不专门投入，凭积累"],
+    [/混合|套题/, "限时完成，正确率不低于 70%"],
+    [/./, "按计划完成，正确率不低于阶段目标"]
+  ],
+  zf: [
+    [/整套/, "限时 150 分钟，客观题 ≥78%"],
+    [/真题/, "按模块做完，能说出每题考哪一条"],
+    [/必背|默写/, "默写全对，考前只看这一页"],
+    [/新法/, "记录 3 部新规的要点与考法"],
+    [/案例/, "四步法能独立走完：定性—找法—说理—结论"],
+    [/错题/, "回查错题，同类不再错"],
+    [/法治理论|习近平/, "核心要义能默写，50 题 ≥70%"],
+    [/客观题|混合/, "正确率 ≥75%"],
+    [/法/, "单部法 80 题，正确率 ≥75%"],
+    [/./, "按计划完成，正确率不低于阶段目标"]
+  ],
+  sl: [
+    [/复盘/, "四问写完，下周计划定下来"],
+    [/拆题/, "材料能拆出问题/原因/对策；概括每道踩中 4 点以上"],
+    [/整套|套/, "限时 150 分钟写完，字数达标"],
+    [/大作文/, "40 分钟 900 字，结构完整、扣题"],
+    [/概括/, "每道踩中 4 个以上要点"],
+    [/对策/, "3 条可操作实招，与问题一一对应"],
+    [/贯彻/, "格式正确、语体匹配"],
+    [/素材/, "2 条能直接写进作文的素材"],
+    [/./, "按计划完成"]
+  ]
+};
+
+function criterion(subj, text) {
+  const rules = CRIT[subj] || CRIT.xc;
+  for (const r of rules) if (r[0].test(text)) return r[1];
+  return "按计划完成";
+}
+
+/* ============================================================
+   5. 视图：本周
+   ============================================================ */
+function renderWeek(w) {
+  w = Math.max(1, Math.min(TOTAL_WEEKS, w || currentWeek()));
+  const p = phaseOf(w);
+  const [ws, we] = weekISO(w);
+  const st = weekStats(w);
+  const R = 52, C = 2 * Math.PI * R;
+  const t = todayISO();
+  const preStart = t < START;
+  const afterExam = daysToExam() < 0;
+  const isCur = w === currentWeek();
+  const row = WEEKS[w - 1];
+  const r5 = n => Math.max(5, Math.round(n / 5) * 5);
+  const lo = r5(row[3] - 5), hi = r5(row[3] + 2);
+
+  let html = '<div class="hero"><div class="eyebrow">' + p.name + " · " + p.desc + "</div>" +
+    "<h1>第 " + w + " 周" + (isCur ? "　·　本周" : "") + "</h1>" +
+    '<div class="dates">' + fmtCN(ws) + " — " + fmtCN(we) +
+      (preStart && w === 1 ? "　·　距开营 " + Math.round((parseISO(START) - parseISO(t)) / 86400000) + " 天" : "") + "</div>" +
+    '<div class="row">' +
+      '<div class="stat"><b>' + st.done + " / " + st.total + "</b> 里程碑</div>" +
+      '<div class="stat"><b>' + lo + "—" + hi + ' h</b> 参考投入</div>' +
+      '<div class="stat"><b>' + (afterExam ? "已考完" : daysToExam() + " 天") + "</b>距笔试</div>" +
+      '<div class="ring-wrap"><div class="ring-txt"><b id="pctTxt">' + Math.round(st.pct * 100) + '%</b>完成度</div>' +
+        '<svg class="ring" viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="' + R + '"></circle>' +
+        '<circle class="fg" id="ringFg" cx="60" cy="60" r="' + R + '" style="stroke-dasharray:' +
+        (C * st.pct).toFixed(1) + " " + C.toFixed(1) + '"></circle></svg></div>' +
+    "</div></div>";
+
+  const g = GATES[w];
+  if (g) {
+    html += '<div class="card gate"><div class="card-h"><h2>' + g.title + "</h2>" +
+      '<span class="tag">第 ' + w + ' 周</span></div><p class="small" style="margin:0">' + g.desc + "</p></div>";
+  }
+
+  html += '<div class="card"><div class="card-h"><h2>本周三个里程碑</h2><span class="tag">做完打勾</span>' +
+    '<span class="right">顺序、时间自定</span></div>' +
+    '<p class="muted small" style="margin:-2px 0 8px">不排到天：一周内完成这三件事就算达标，哪天做、分几次都随你。</p>' +
+    unitsOf(w).map(goalHTML).join("");
+  if (row[4]) {
+    html += '<div class="tip" style="margin-top:12px"><span class="k">本周备注</span><div>' + row[4] + "</div></div>";
+  }
+  html += '<div class="tip" style="margin-top:8px"><span class="k">投入</span><div>参考 ' + lo + "—" + hi +
+    " 小时，可拆成 3—6 次；每周至少留一次 3 小时以上的整块时间，用来做限时训练。</div></div></div>";
+
+  const ex = EXTRAS[p.color] || [];
+  if (ex.length) {
+    html += '<div class="card"><div class="card-h"><h2>有余力再做</h2><span class="tag">不做也不影响进度</span></div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+      ex.map(x => '<span class="chip">' + x + "</span>").join("") + "</div></div>";
+  }
+
+  const hasPack = CONTENT[w] && CONTENT[w].pack;
+  html += '<div class="card"><div class="card-h"><h2>学习包</h2>' +
+    '<span class="tag">' + (hasPack ? "知识点＋例题＋自测" : "要点版") + "</span>" +
+    '<span class="right"><a href="#/pack/' + w + '">打开完整学习包 →</a></span></div>';
+  if (hasPack) {
+    html += '<div class="grid g3">' + CONTENT[w].pack.sections.slice(0, 3).map(s =>
+      '<a class="kpi" href="#/pack/' + w + '" style="display:block"><div class="lab">' + s.nav +
+      '</div><div style="font-size:14px;font-weight:600;color:#1f3864;margin-top:4px">' + s.title.replace(/^[一二三四五]、/, "") +
+      "</div></a>").join("") + "</div>";
+  } else if (CONTENT[w] && CONTENT[w].points) {
+    html += '<ul style="margin:0;padding-left:20px">' + CONTENT[w].points.map(x => "<li>" + x + "</li>").join("") + "</ul>";
+  } else {
+    html += '<p class="muted small" style="margin:0">这一周按上面三个里程碑执行即可；详细学习包目前开放到第 4 周，后续按进度补充。</p>';
+  }
+  html += "</div>";
+
+  const rv = S.reviews[w] || {};
+  html += '<div class="card"><div class="card-h"><h2>周复盘</h2><span class="tag">周日 10—30 分钟</span>' +
+    '<span class="right">自动保存</span></div>' +
+    '<form data-form="review" data-week="' + w + '">' +
+    '<div class="row2"><div class="field"><label>① 三个里程碑完成了几个</label><input name="rate" value="' + esc(rv.rate || "") + '" placeholder="如 2/3"></div>' +
+    '<div class="field"><label>② 最大的进步（具体到题型）</label><input name="good" value="' + esc(rv.good || "") + '" placeholder="一句话"></div></div>' +
+    '<div class="field"><label>③ 最大的问题（只写一个）</label><input name="bad" value="' + esc(rv.bad || "") + '" placeholder="一句话"></div>' +
+    '<div class="field"><label>④ 下周只改一件事</label><input name="next" value="' + esc(rv.next || "") + '" placeholder="一句话"></div>' +
+    '<div class="row2"><div class="field"><label>状态</label><select name="status">' +
+    ["正常推进", "落后", "补课", "停滞"].map(s => '<option' + (rv.status === s ? " selected" : "") + ">" + s + "</option>").join("") +
+    '</select></div><div class="field" style="justify-content:flex-end"><button class="btn p" type="submit">保存复盘</button></div></div>' +
+    "</form></div>";
+
+  html += '<div class="card" style="display:flex;align-items:center;gap:10px">' +
+    (w > 1 ? '<a class="btn" href="#/week/' + (w - 1) + '">← 第 ' + (w - 1) + " 周</a>" : "") +
+    '<a class="btn ghost" href="#/plan">全部 51 周</a>' +
+    (w < TOTAL_WEEKS ? '<a class="btn" href="#/week/' + (w + 1) + '">第 ' + (w + 1) + " 周 →</a>" : "") +
+    '<span class="spacer"></span><span class="muted small">阶段：' + p.name + "（第 " + p.s + "—" + p.e + " 周）</span>" +
+    '<button class="btn ghost" data-act="print">打印本周</button></div>';
+
+  main.innerHTML = html;
+  updateNav("week", w);
+}
+
+function goalHTML(u) {
+  const done = isDone(u.id);
+  const title = esc(u.t).replace(/^(行测|执法卷|申论二|申论)\s*[：:·]?\s*/, "");
+  return '<label class="task goal ' + (done ? "done" : "") + '"><input type="checkbox" data-task="' + u.id + '"' +
+    (done ? " checked" : "") + '><div class="body"><div class="t">' + subjTag(u.s) + title + "</div>" +
+    '<div class="m">达标：' + criterion(u.s, u.t) + "</div></div></label>";
+}
+
+/* ============================================================
+   6. 视图：51 周计划
+   ============================================================ */
+function renderPlan() {
+  const cur = currentWeek();
+  let rows = "";
+  for (let w = 1; w <= TOTAL_WEEKS; w++) {
+    const p = phaseOf(w);
+    const st = weekStats(w);
+    const [ws, we] = weekISO(w);
+    const row = WEEKS[w - 1];
+    rows += '<tr class="' + (w === cur ? "cur" : "") + '" data-act="go" data-w="' + w + '" style="cursor:pointer">' +
+      '<td class="wk">' + w + (w === cur ? " ●" : "") + "</td>" +
+      "<td class=\"nowrap muted\">" + fmtShort(ws) + "—" + fmtShort(we) + "</td>" +
+      '<td><span class="pill ' + p.color + '">' + p.name + "</span></td>" +
+      '<td class="hx">' + esc(row[0]) + "</td>" +
+      '<td class="zf">' + esc(row[1]) + "</td>" +
+      '<td class="sl">' + esc(row[2]) + "</td>" +
+      '<td style="min-width:90px"><div class="mini"><i style="width:' + Math.round(st.pct * 100) + '%"></i></div>' +
+      '<span class="small muted">' + st.done + "/" + st.total + "</span></td></tr>";
+  }
+  main.innerHTML = '<div class="page-head"><div><h1>51 周计划</h1>' +
+    '<div class="sub">一周只做三个里程碑，点任意一行查看；蓝点是你现在所在的周。</div></div>' +
+    '<div class="spacer"></div><a class="btn p" href="#/week/' + cur + '">回到本周</a></div>' +
+    '<div class="card flat" style="max-height:calc(100vh - 210px);overflow:auto">' +
+    '<table class="ptable"><thead><tr><th>周</th><th>日期</th><th>阶段</th><th>行测</th><th>执法卷</th><th>申论二</th><th>里程碑</th></tr></thead>' +
+    "<tbody>" + rows + "</tbody></table></div>";
+  updateNav("plan");
+}
+
+/* ============================================================
+   7. 视图：学习包
+   ============================================================ */
+function renderPack(w) {
+  w = Math.max(1, Math.min(TOTAL_WEEKS, w || currentWeek()));
+  const c = CONTENT[w];
+  if (!c || !c.pack) {
+    let body = "";
+    if (c && c.points) body = "<ul>" + c.points.map(x => "<li>" + x + "</li>").join("") + "</ul>";
+    main.innerHTML = '<div class="page-head"><div><h1>第 ' + w + " 周 · 学习包</h1>" +
+      '<div class="sub">本周为「要点版」，详细内容开放到第 4 周。</div></div>' +
+      '<div class="spacer"></div><a class="btn" href="#/week/' + w + '">← 返回本周任务</a></div>' +
+      '<div class="card prose"><h3>本周要点</h3>' + body + "</div>";
+    updateNav("pack", w);
+    return;
+  }
+  const secs = c.pack.sections;
+  let html = '<div class="page-head"><div><h1>第 ' + w + " 周 · 学习包</h1>" +
+    '<div class="sub">' + fmtCN(weekISO(w)[0]) + " — " + fmtCN(weekISO(w)[1]) + "　·　" + phaseOf(w).name + "</div></div>" +
+    '<div class="spacer"></div><a class="btn" href="#/week/' + w + '">← 返回本周任务</a></div>' +
+    '<div class="section-nav">' + secs.map(s => '<a href="#/pack/' + w + "/" + s.id + '">' + s.nav + "</a>").join("") + "</div>";
+
+  secs.forEach(s => {
+    html += '<div class="card prose" id="' + s.id + '"><div class="card-h"><h2>' + s.title + "</h2></div>";
+    s.blocks.forEach(b => {
+      if (b.t === "quiz") b.qid = "q-" + w + "-" + s.id;
+      if (b.t === "quiz" && !b.subj) b.subj = (s.id === "s2" ? "zf" : "xc");
+      if (b.t === "quiz" && !b.mod) b.mod = s.title.replace(/^[一二三四五]、/, "");
+      html += blockHTML(b);
+    });
+    html += "</div>";
+  });
+  html += '<div class="card center muted small">学完这一包，回到 <a href="#/week/' + w + '">本周任务</a> 打勾；做错的题点「记入错题」，会自动进错题本。</div>';
+  main.innerHTML = html;
+  updateNav("pack", w);
+}
+
+/* ============================================================
+   8. 视图：错题本
+   ============================================================ */
+let wFilter = { subj: "all", reason: "all", q: "" };
+let editingId = null;
+
+function renderWrong() {
+  const list = S.wrong.slice().reverse().filter(x => {
+    if (wFilter.subj !== "all" && x.subject !== wFilter.subj) return false;
+    if (wFilter.reason !== "all" && x.reason !== wFilter.reason) return false;
+    if (wFilter.q) {
+      const s = (x.source + " " + x.note + " " + x.module).toLowerCase();
+      if (s.indexOf(wFilter.q.toLowerCase()) < 0) return false;
+    }
+    return true;
+  });
+  const total = S.wrong.length, mastered = S.wrong.filter(x => x.mastered).length;
+
+  let html = '<div class="page-head"><div><h1>错题本</h1>' +
+    '<div class="sub">只记三样：来源、错因、正确思路。抄题干是浪费时间。</div></div><div class="spacer"></div>' +
+    '<span class="chip">共 ' + total + ' 道</span><span class="chip ok">已掌握 ' + mastered + " 道</span></div>";
+
+  html += '<div class="card"><div class="card-h"><h2>手动记一道</h2><span class="right">学习包里的「记入错题」会自动带过来</span></div>' +
+    '<form data-form="wrong"><div class="row3">' +
+    '<div class="field"><label>科目</label><select name="subject">' +
+    Object.keys(SUBJ).filter(k => k !== "fp").map(k => "<option value=\"" + k + "\">" + SUBJ[k].name + "</option>").join("") +
+    "</select></div>" +
+    '<div class="field"><label>模块</label><input name="module" placeholder="如 资料分析·比重"></div>' +
+    '<div class="field"><label>来源</label><input name="source" placeholder="如 2026 广东行测 43 题"></div></div>' +
+    '<div class="row2"><div class="field"><label>错因</label><select name="reason">' +
+    ["知识盲区", "审题偏差", "方法不对", "速度不够", "心态波动"].map(x => "<option>" + x + "</option>").join("") +
+    '</select></div><div class="field"><label>正确思路（一句话：下次遇到怎么做）</label>' +
+    '<input name="note" placeholder="如 先看选项差距，差距大用截位直除"></div></div>' +
+    '<button class="btn p" type="submit">加入错题本</button></form></div>';
+
+  html += '<div class="card"><div class="card-h"><h2>全部错题</h2><span class="right">' + list.length + " 条</span></div>" +
+    '<div class="row3" style="margin-bottom:6px">' +
+    '<div class="field" style="margin:0"><label>科目</label><select id="fSubj">' +
+    '<option value="all">全部</option>' + Object.keys(SUBJ).filter(k => k !== "fp").map(k =>
+      '<option value="' + k + '"' + (wFilter.subj === k ? " selected" : "") + ">" + SUBJ[k].name + "</option>").join("") + "</select></div>" +
+    '<div class="field" style="margin:0"><label>错因</label><select id="fReason">' +
+    '<option value="all">全部</option>' + ["知识盲区", "审题偏差", "方法不对", "速度不够", "心态波动"].map(x =>
+      '<option' + (wFilter.reason === x ? " selected" : "") + ">" + x + "</option>").join("") + "</select></div>" +
+    '<div class="field" style="margin:0"><label>搜索</label><input id="fQ" value="' + esc(wFilter.q) + '" placeholder="模块/来源/思路"></div></div>';
+
+  if (!list.length) html += '<div class="empty">还没有错题。做题时点「记入错题」，或在上面手动添加。</div>';
+  else {
+    html += '<div class="wlist">' + list.map(x => {
+      const isEd = editingId === x.id;
+      return '<div class="witem"><div class="top">' + subjTag(x.subject) + "<span>" + esc(x.module) + "</span>" +
+        "<span>·</span><span>" + esc(x.source) + "</span><span>·</span><span>" + x.date + "</span>" +
+        '<span class="pill">' + esc(x.reason) + "</span>" + (x.mastered ? '<span class="chip ok">已掌握</span>' : "") +
+        '<span style="margin-left:auto"></span>' +
+        '<button class="link" data-act="editW" data-id="' + x.id + '">' + (isEd ? "取消" : "编辑") + "</button>" +
+        '<button class="link" data-act="masterW" data-id="' + x.id + '">' + (x.mastered ? "标记未掌握" : "标记已掌握") + "</button>" +
+        '<button class="link" data-act="delW" data-id="' + x.id + '">删除</button></div>' +
+        (isEd
+          ? '<div class="field" style="margin-top:6px"><textarea id="ed-' + x.id + '">' + esc(x.note) + "</textarea>" +
+            '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn p sm" data-act="saveW" data-id="' + x.id + '">保存</button>' +
+            '<button class="btn sm" data-act="editW" data-id="' + x.id + '">取消</button></div></div>'
+          : '<div class="note">' + (x.note ? esc(x.note) : '<span class="muted">（还没写正确思路）</span>') + "</div>") +
+        "</div>";
+    }).join("") + "</div>";
+  }
+  html += "</div>";
+  main.innerHTML = html;
+  updateNav("wrong");
+}
+
+/* ============================================================
+   9. 视图：模考
+   ============================================================ */
+function renderMock() {
+  const mocks = S.mocks.slice().sort((a, b) => a.date < b.date ? 1 : -1);
+  const xc = mocks.filter(m => m.type === "行测").slice().reverse();
+  let spark = "";
+  if (xc.length > 1) {
+    const W = 560, H = 120, pad = 22;
+    const vals = xc.map(m => +m.total || 0);
+    const mn = Math.min.apply(null, vals) - 2, mx = Math.max.apply(null, vals) + 2;
+    const pts = vals.map((v, i) => {
+      const x = pad + i * (W - pad * 2) / (vals.length - 1);
+      const y = H - pad - (v - mn) / (mx - mn) * (H - pad * 2);
+      return x.toFixed(1) + "," + y.toFixed(1);
+    }).join(" ");
+    spark = '<div class="card"><div class="card-h"><h2>行测分数曲线</h2><span class="right">' + xc.length + " 次</span></div>" +
+      '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;height:130px">' +
+      '<polyline fill="none" stroke="#2e75b6" stroke-width="2.5" points="' + pts + '"></polyline>' +
+      vals.map((v, i) => {
+        const x = pad + i * (W - pad * 2) / (vals.length - 1);
+        const y = H - pad - (v - mn) / (mx - mn) * (H - pad * 2);
+        return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.5" fill="#2e75b6"></circle>';
+      }).join("") + "</svg>" +
+      '<div class="muted small">最低 ' + Math.min.apply(null, vals) + "　最高 " + Math.max.apply(null, vals) + "</div></div>";
+  }
+
+  let html = '<div class="page-head"><div><h1>模考记录</h1>' +
+    '<div class="sub">只看 5 次均值，不看单次波动。</div></div><div class="spacer"></div>' +
+    '<span class="chip">共 ' + mocks.length + " 次</span></div>" +
+    '<div class="card"><div class="card-h"><h2>记一次模考</h2></div>' +
+    '<form data-form="mock"><div class="row3">' +
+    '<div class="field"><label>日期</label><input type="date" name="date" value="' + todayISO() + '"></div>' +
+    '<div class="field"><label>类型</label><select name="type"><option>行测</option><option>执法卷</option><option>申论二</option></select></div>' +
+    '<div class="field"><label>总分</label><input name="total" type="number" step="0.5" placeholder="如 68"></div></div>' +
+    '<div class="row3">' +
+    '<div class="field"><label>资料分析正确率 %</label><input name="p1" type="number" placeholder="如 82"></div>' +
+    '<div class="field"><label>判断推理正确率 %</label><input name="p2" type="number" placeholder="如 70"></div>' +
+    '<div class="field"><label>言语理解正确率 %</label><input name="p3" type="number" placeholder="如 75"></div></div>' +
+    '<div class="field"><label>备注（最大失分点 / 下周动作）</label><input name="note" placeholder="一句话"></div>' +
+    '<button class="btn p" type="submit">保存</button></form></div>' + spark;
+
+  if (!mocks.length) {
+    html += '<div class="card"><div class="empty">还没有模考记录。第一次摸底卷做完就记一条，它会成为你后面所有对比的基准。</div></div>';
+  } else {
+    html += '<div class="card flat"><table class="ptable"><thead><tr><th>日期</th><th>类型</th><th>总分</th>' +
+      "<th>资料</th><th>判断</th><th>言语</th><th>备注</th><th></th></tr></thead><tbody>" +
+      mocks.map(m => "<tr><td>" + m.date + "</td><td>" + m.type + '</td><td class="num"><b>' + (m.total || "-") +
+        "</b></td><td>" + (m.p1 || "-") + "</td><td>" + (m.p2 || "-") + "</td><td>" + (m.p3 || "-") +
+        '</td><td class="small">' + esc(m.note || "") + '</td><td><button class="link" data-act="delM" data-id="' + m.id + '">删除</button></td></tr>').join("") +
+      "</tbody></table></div>";
+  }
+  main.innerHTML = html;
+  updateNav("mock");
+}
+
+/* ============================================================
+   10. 视图：数据
+   ============================================================ */
+function renderData() {
+  const ov = overallStats();
+  const st = weekStats(currentWeek());
+  const wm = S.wrong.filter(x => !x.mastered).length;
+  const mins = totalMinutes();
+
+  let bars = "";
+  for (let w = 1; w <= TOTAL_WEEKS; w++) {
+    const s = weekStats(w);
+    const cur = w === currentWeek();
+    bars += '<div title="第 ' + w + " 周 " + Math.round(s.pct * 100) + '%" style="flex:1;display:flex;align-items:flex-end;height:56px">' +
+      '<div style="width:100%;height:' + Math.max(3, s.pct * 100) + "%;background:" + (cur ? "#2e75b6" : s.pct >= 0.999 ? "#60a5fa" : "#dbe4f0") +
+      ';border-radius:3px 3px 0 0"></div></div>';
+  }
+
+  main.innerHTML = '<div class="page-head"><div><h1>数据与备份</h1>' +
+    '<div class="sub">所有数据存在这台电脑的浏览器里（localStorage），不上传任何服务器。</div></div></div>' +
+    '<div class="grid g4" style="margin-bottom:16px">' +
+    '<div class="kpi"><div class="lab">总完成率</div><div class="val">' + Math.round(ov.pct * 100) + '<small>%</small></div></div>' +
+    '<div class="kpi"><div class="lab">已勾任务</div><div class="val">' + ov.done + '<small> / ' + ov.total + "</small></div></div>" +
+    '<div class="kpi"><div class="lab">连续打卡</div><div class="val">' + streak() + '<small> 天</small></div></div>' +
+    '<div class="kpi"><div class="lab">累计学习</div><div class="val">' + Math.round(mins / 60) + '<small> 小时</small></div></div>' +
+    "</div>" +
+    '<div class="card"><div class="card-h"><h2>每周完成度</h2><span class="right">深蓝＝本周</span></div>' +
+    '<div style="display:flex;gap:2px;align-items:flex-end">' + bars + "</div>" +
+    '<div class="muted small" style="display:flex;justify-content:space-between;margin-top:6px"><span>第 1 周</span><span>第 51 周</span></div></div>' +
+    '<div class="card"><div class="card-h"><h2>本周概况</h2></div>' +
+    '<p class="small muted" style="margin:0">第 ' + currentWeek() + " 周：" + st.done + " / " + st.total + " 项完成；" +
+    "错题 " + S.wrong.length + " 道（未掌握 " + wm + " 道）；模考 " + S.mocks.length + " 次。</p></div>" +
+    '<div class="card"><div class="card-h"><h2>备份与恢复</h2></div>' +
+    '<p class="small muted" style="margin:0 0 10px">换电脑、清缓存、换浏览器之前，先导出一次 JSON；恢复时选择该文件即可覆盖当前数据。</p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    '<button class="btn p" data-act="exportJSON">导出全部数据（JSON）</button>' +
+    '<button class="btn" data-act="exportCSV">导出错题（CSV，Excel 可开）</button>' +
+    '<label class="btn" style="cursor:pointer">导入 JSON<input type="file" id="importFile" accept=".json" style="display:none"></label>' +
+    '<button class="btn danger" data-act="reset">清空所有数据</button></div></div>' +
+    '<div class="card"><div class="card-h"><h2>使用说明</h2></div><ul class="small" style="margin:0;padding-left:20px;line-height:1.9">' +
+    "<li>最小单位是「周」：每周三个里程碑，完成就打勾，不排到天。</li>" +
+    "<li>里程碑、错题、模考、复盘都会立刻保存，关掉页面再打开还在。</li>" +
+    "<li>错题点「记入错题」会自动带上题目，你只需要补一句正确思路。</li>" +
+    "<li>建议用 Chrome 打开；如果用 Safari 打开后提示无法保存，请用同目录下的「启动.command」。</li></ul></div>";
+  updateNav("data");
+}
+
+/* ============================================================
+   11. 导航与全局更新
+   ============================================================ */
+function updateNav(page, arg) {
+  $$(".nav a").forEach(a => a.classList.toggle("on", a.dataset.nav === page));
+  $("#wrongCount").textContent = S.wrong.filter(x => !x.mastered).length;
+  const d = daysToExam();
+  $("#countdown").innerHTML = d >= 0
+    ? "距笔试<b>" + d + "</b>天<br><span style='color:#7f93b0'>2027-12-05（预计）</span>"
+    : "笔试已结束<br><span style='color:#7f93b0'>准备面试</span>";
+  if (!timerRunning) $("#timerTxt").textContent = hhmm(S.time[todayISO()] || 0);
+}
+function hhmm(sec) { const m = Math.floor(sec / 60); return pad2(Math.floor(m / 60)) + ":" + pad2(m % 60); }
+
+function updateWeekStats(w) {
+  const st = weekStats(w);
+  const R = 52, C = 2 * Math.PI * R;
+  const ring = $("#ringFg");
+  if (ring) ring.style.strokeDasharray = (C * st.pct).toFixed(1) + " " + C.toFixed(1);
+  const pct = $("#pctTxt");
+  if (pct) pct.textContent = Math.round(st.pct * 100) + "%";
+}
+
+/* ============================================================
+   12. 路由
+   ============================================================ */
+function route() {
+  const h = (location.hash || "#/week").replace(/^#\/?/, "");
+  const parts = h.split("/").filter(Boolean);
+  const page = parts[0] || "week";
+  const arg = parts[1] ? parseInt(parts[1], 10) : null;
+  storageWarn();
+  if (page === "week") renderWeek(arg || currentWeek());
+  else if (page === "plan") renderPlan();
+  else if (page === "pack") renderPack(arg || currentWeek());
+  else if (page === "wrong") renderWrong();
+  else if (page === "mock") renderMock();
+  else if (page === "data") renderData();
+  else renderWeek(currentWeek());
+  const anchor = parts[2] ? document.getElementById(parts[2]) : null;
+  if (anchor) anchor.scrollIntoView({ behavior: "smooth", block: "start" });
+  else window.scrollTo(0, 0);
+}
+
+function storageWarn() {
+  if (storageOK) return;
+  if ($("#swn")) return;
+  const div = document.createElement("div");
+  div.id = "swn";
+  div.className = "warnbox";
+  div.style.margin = "0 0 14px";
+  div.innerHTML = "浏览器不允许本地保存（常见于用 Safari 直接双击打开）。请改用 Chrome，或双击同目录下的「启动.command」用本地服务打开，否则勾选和错题不会被记住。";
+  main.insertBefore(div, main.firstChild);
+}
+
+/* ============================================================
+   13. 事件
+   ============================================================ */
+document.addEventListener("change", e => {
+  const cb = e.target.closest("input[type=checkbox][data-task]");
+  if (cb) {
+    const id = cb.dataset.task;
+    S.tasks[id] = { done: cb.checked, at: todayISO() };
+    save();
+    const lab = cb.closest(".task");
+    if (lab) lab.classList.toggle("done", cb.checked);
+    const w = parseInt((id.match(/^w(\d+)-/) || [])[1], 10);
+    if (w) updateWeekStats(w);
+    updateNav("week");
+    return;
+  }
+  const f = e.target.closest("select, input");
+  if (f && f.id === "fSubj") { wFilter.subj = f.value; renderWrong(); }
+  if (f && f.id === "fReason") { wFilter.reason = f.value; renderWrong(); }
+});
+
+document.addEventListener("input", e => {
+  if (e.target.id === "fQ") {
+    wFilter.q = e.target.value;
+    clearTimeout(window._fq);
+    window._fq = setTimeout(() => {
+      renderWrong();
+      const el = $("#fQ"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    }, 260);
+  }
+});
+
+document.addEventListener("submit", e => {
+  const form = e.target.closest("form[data-form]");
+  if (!form) return;
+  e.preventDefault();
+  const kind = form.dataset.form;
+  const data = Object.fromEntries(new FormData(form).entries());
+
+  if (kind === "wrong") {
+    S.wrong.push({
+      id: uid(), date: todayISO(), subject: data.subject || "xc", module: data.module || "",
+      source: data.source || "", reason: data.reason || "知识盲区",
+      note: data.note || "", mastered: false
+    });
+    save(); toast("已加入错题本"); renderWrong(); updateNav("wrong");
+  } else if (kind === "mock") {
+    if (!data.total) { toast("先填总分", true); return; }
+    S.mocks.push({
+      id: uid(), date: data.date || todayISO(), type: data.type || "行测",
+      total: parseFloat(data.total), p1: data.p1 || "", p2: data.p2 || "", p3: data.p3 || "",
+      note: data.note || ""
+    });
+    save(); toast("模考已记录"); renderMock();
+  } else if (kind === "review") {
+    const w = form.dataset.week;
+    S.reviews[w] = {
+      rate: data.rate || "", good: data.good || "", bad: data.bad || "",
+      next: data.next || "", status: data.status || "正常推进"
+    };
+    save(); toast("复盘已保存");
+  }
+});
+
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const act = el.dataset.act;
+
+  if (act === "rev") {
+    const box = document.getElementById(el.dataset.target);
+    if (box) {
+      box.classList.toggle("open");
+      el.textContent = box.classList.contains("open") ? "收起答案" : "看答案";
+    }
+  } else if (act === "q2w") {
+    const q = el.dataset.q;
+    S.wrong.push({
+      id: uid(), date: todayISO(), subject: el.dataset.subj || "zf",
+      module: el.dataset.mod || "学习包", source: "学习包·第 " + currentWeek() + " 周",
+      reason: "知识盲区", note: q + "\n（待补：正确思路）", mastered: false
+    });
+    save(); toast("已加入错题本，记得补一句正确思路");
+    updateNav("wrong");
+  } else if (act === "editW") {
+    editingId = editingId === el.dataset.id ? null : el.dataset.id;
+    renderWrong();
+  } else if (act === "saveW") {
+    const id = el.dataset.id;
+    const ta = document.getElementById("ed-" + id);
+    const item = S.wrong.find(x => x.id === id);
+    if (item && ta) { item.note = ta.value; save(); }
+    editingId = null; renderWrong(); toast("已保存");
+  } else if (act === "masterW") {
+    const item = S.wrong.find(x => x.id === el.dataset.id);
+    if (item) { item.mastered = !item.mastered; save(); renderWrong(); updateNav("wrong"); }
+  } else if (act === "delW") {
+    if (!confirm("删除这道错题？")) return;
+    S.wrong = S.wrong.filter(x => x.id !== el.dataset.id);
+    save(); renderWrong(); updateNav("wrong");
+  } else if (act === "delM") {
+    if (!confirm("删除这条模考记录？")) return;
+    S.mocks = S.mocks.filter(x => x.id !== el.dataset.id);
+    save(); renderMock();
+  } else if (act === "print") {
+    window.print();
+  } else if (act === "go") {
+    location.hash = "#/week/" + el.dataset.w;
+  } else if (act === "exportJSON") {
+    download("备考数据-" + todayISO() + ".json", JSON.stringify(S, null, 2), "application/json");
+    toast("已导出 JSON");
+  } else if (act === "exportCSV") {
+    const head = ["日期", "科目", "模块", "来源", "错因", "正确思路", "已掌握"];
+    const rows = S.wrong.map(x => [x.date, (SUBJ[x.subject] || {}).name || x.subject, x.module, x.source, x.reason, x.note, x.mastered ? "是" : "否"]);
+    const csv = "\uFEFF" + [head].concat(rows).map(r => r.map(v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"').join(",")).join("\r\n");
+    download("错题本-" + todayISO() + ".csv", csv, "text/csv");
+    toast("已导出 CSV");
+  } else if (act === "reset") {
+    if (!confirm("确定清空所有数据？建议先导出备份。")) return;
+    if (!confirm("再确认一次：清空后无法恢复。")) return;
+    S = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    save(); toast("已清空"); route();
+  }
+});
+
+document.addEventListener("change", e => {
+  if (e.target.id !== "importFile") return;
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const fr = new FileReader();
+  fr.onload = () => {
+    try {
+      const o = JSON.parse(fr.result);
+      if (!o || typeof o !== "object" || !("tasks" in o)) throw new Error("bad");
+      S = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), o);
+      save(); toast("导入成功"); route();
+    } catch (err) { toast("文件格式不对", true); }
+  };
+  fr.readAsText(f);
+});
+
+function download(name, text, mime) {
+  const blob = new Blob([text], { type: mime + ";charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1200);
+}
+
+/* ============================================================
+   14. 计时器
+   ============================================================ */
+let timerRunning = false, timerSec = 0, timerInt = null;
+function timerTick() {
+  timerSec++;
+  $("#timerTxt").textContent = hhmm(timerSec);
+  if (timerSec % 20 === 0) { S.time[todayISO()] = timerSec; save(); }
+}
+$("#timerBtn").addEventListener("click", () => {
+  const btn = $("#timerBtn");
+  if (!timerRunning) {
+    timerSec = S.time[todayISO()] || 0;
+    timerRunning = true;
+    timerInt = setInterval(timerTick, 1000);
+    btn.textContent = "暂停"; btn.classList.add("pause");
+    $("#timerSub").textContent = "计时中…";
+  } else {
+    timerRunning = false;
+    clearInterval(timerInt);
+    S.time[todayISO()] = timerSec; save();
+    btn.textContent = "继续"; btn.classList.remove("pause");
+    $("#timerSub").textContent = "今日累计";
+  }
+});
+window.addEventListener("beforeunload", () => {
+  if (timerRunning) { S.time[todayISO()] = timerSec; save(); }
+});
+
+/* ============================================================
+   15. 启动
+   ============================================================ */
+function pruneTasks() {
+  const valid = new Set();
+  for (let w = 1; w <= TOTAL_WEEKS; w++) unitsOf(w).forEach(u => valid.add(u.id));
+  let changed = false;
+  Object.keys(S.tasks).forEach(k => { if (!valid.has(k)) { delete S.tasks[k]; changed = true; } });
+  if (changed) save();
+}
+
+window.addEventListener("hashchange", route);
+pruneTasks();
+updateNav("week");
+route();
+</script>
+</body>
+</html>
