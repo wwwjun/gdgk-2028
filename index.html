@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#16233d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>2028 广东省考 · 备考工作台</title>
 <style>
 :root{
@@ -248,6 +251,42 @@ table.tb td.num{font-variant-numeric:tabular-nums}
 .task.goal .t{font-weight:600}
 .task.goal .m{color:#5d6b7e;font-size:12.5px;margin-top:2px}
 
+
+@media (max-width:900px){
+  .app{display:block}
+  .sidebar{
+    position:sticky;top:0;z-index:20;width:auto;height:auto;flex:0 0 auto;
+    flex-direction:row;align-items:center;gap:10px;padding:9px 12px;
+    overflow-x:auto;-webkit-overflow-scrolling:touch;
+  }
+  .brand{padding:0 4px 0 0;flex:0 0 auto}
+  .brand span{display:none}
+  .brand .logo{width:28px;height:28px;font-size:12px}
+  .brand b{font-size:13px;white-space:nowrap}
+  .nav{flex-direction:row;margin:0;gap:2px;flex:0 0 auto}
+  .nav a{padding:6px 10px;font-size:13px;white-space:nowrap}
+  .nav .ico{display:none}
+  .nav .cnt{display:none}
+  .side-foot{display:none}
+  .main{padding:14px 13px 60px}
+  .page-head h1{font-size:20px}
+  .hero{padding:18px 16px;border-radius:14px}
+  .hero h1{font-size:21px}
+  .hero .row{gap:12px}
+  .hero .stat b{font-size:15px}
+  .ring{width:66px;height:66px}
+  .card{padding:14px 14px;border-radius:12px}
+  .card-h h2{font-size:15px}
+  .task.goal{padding:10px 6px}
+  table.tb{font-size:12.5px}
+  table.tb th,table.tb td{padding:6px 7px}
+  .quote{font-size:13px}
+  .ptable th,.ptable td{padding:7px 6px}
+  .ptable .hx,.ptable .zf,.ptable .sl{max-width:none;font-size:12px}
+}
+@media (max-width:420px){
+  .hero .ring-wrap{width:100%;justify-content:flex-start;margin-left:0;padding-top:6px}
+}
 @media print{
   .sidebar,.toast,.btn,.link,.section-nav{display:none!important}
   .main{margin:0;padding:0;max-width:none}
