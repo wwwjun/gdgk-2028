@@ -364,25 +364,66 @@ function renderPack(w) {
     updateNav("pack", w);
     return;
   }
+
   const secs = pack.sections;
+  const pts = (typeof WEEK_POINTS !== "undefined" && WEEK_POINTS[w]) || null;
+  const quiz = [];
+  secs.forEach(function (s) {
+    s.blocks.forEach(function (b) {
+      if (b.t === "quiz") {
+        (b.items || []).forEach(function (it) {
+          quiz.push({ it: it, subj: b.subj || s.subj || "xc", mod: b.mod || s.title });
+        });
+      }
+    });
+  });
+
   let html = '<div class="page-head"><div><h1>第 ' + w + " 周 · 学习包</h1>" +
     '<div class="sub">' + fmtCN(weekISO(w)[0]) + " — " + fmtCN(weekISO(w)[1]) + "　·　" + phaseOf(w).name + "</div></div>" +
-    '<div class="spacer"></div><a class="btn" href="#/week/' + w + '">← 返回本周任务</a></div>' +
-    '<div class="section-nav">' + secs.map(s => '<a href="#/pack/' + w + "/" + s.id + '">' + s.nav + "</a>").join("") + "</div>";
+    '<div class="spacer"></div><a class="btn" href="#/week/' + w + '">← 返回本周任务</a></div>';
 
-  secs.forEach(s => {
+  html += '<div class="section-nav">' +
+    (pts ? '<a href="#/pack/' + w + '/points">学习点</a>' : "") +
+    secs.map(function (s) { return '<a href="#/pack/' + w + "/" + s.id + '">' + s.nav + "</a>"; }).join("") +
+    (quiz.length ? '<a href="#/pack/' + w + '/practice">练习 ' + quiz.length + " 题</a>" : "") +
+    "</div>";
+
+  if (pts) {
+    html += '<div class="card" id="points"><div class="card-h"><h2>本周学习点</h2>' +
+      '<span class="tag">先过这一页，再看讲解</span><span class="right">' + pts.length + " 条</span></div>" +
+      '<ol class="pts">' + pts.map(function (p) { return "<li>" + p + "</li>"; }).join("") + "</ol></div>";
+  }
+
+  secs.forEach(function (s) {
     html += '<div class="card prose" id="' + s.id + '"><div class="card-h"><h2>' + s.title + "</h2></div>";
-    s.blocks.forEach(b => {
-      if (b.t === "quiz") b.qid = "q-" + w + "-" + s.id;
-      if (b.t === "quiz" && !b.subj) b.subj = s.subj || "xc";
-      if (b.t === "quiz" && !b.mod) b.mod = s.title.replace(/^[一二三四五]、/, "");
+    s.blocks.forEach(function (b) {
+      if (b.t === "quiz") return;
       html += blockHTML(b);
     });
     html += "</div>";
   });
-  html += '<div class="card center muted small">学完这一包，回到 <a href="#/week/' + w + '">本周任务</a> 打勾；做错的题点「记入错题」，会自动进错题本。</div>';
+
+  if (quiz.length) {
+    html += '<div class="card" id="practice"><div class="card-h"><h2>本周练习</h2>' +
+      '<span class="tag">' + quiz.length + " 题</span><span class=\"right\">做完再看答案</span></div>" +
+      '<p class="muted small" style="margin:-2px 0 10px">按顺序做，做完一题点一次「看答案」；错题直接点「记入错题」。</p>' +
+      quiz.map(function (q, i) { return quizItemHTML(q, i + 1); }).join("") + "</div>";
+  }
+
+  html += '<div class="card center muted small">学完这一包，回到 <a href="#/week/' + w + '">本周任务</a> 打勾；错题会自动进错题本。</div>';
   main.innerHTML = html;
   updateNav("pack", w);
+}
+
+function quizItemHTML(q, n) {
+  const id = "prac-" + n;
+  const it = q.it;
+  return '<div class="quiz" id="' + id + '"><div class="q"><b>' + n + ".</b>　" + it.q + "</div>" +
+    '<div class="opts">' + it.opts.map(function (o) { return '<div class="opt">' + o + "</div>"; }).join("") + "</div>" +
+    '<div class="bar"><button class="btn sm" data-act="rev" data-target="' + id + '">看答案</button>' +
+    '<button class="link" data-act="q2w" data-subj="' + q.subj + '" data-mod="' + esc(q.mod) +
+    '" data-q="' + esc(it.q + " 【" + it.opts.join(" ") + "】") + '">记入错题</button></div>' +
+    '<div class="ans"><b>答案：' + it.a + "</b><br>" + it.sol + "</div></div>";
 }
 
 /* ============================================================

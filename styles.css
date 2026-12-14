@@ -284,3 +284,8 @@ table.tb td.num{font-variant-numeric:tabular-nums}
   body{background:#fff}
   .hero{background:#1f3864!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* 本周学习点 */
+.pts{margin:6px 0 2px;padding-left:22px}
+.pts li{margin:7px 0;line-height:1.65;font-size:14px}
+.pts li::marker{color:var(--blue);font-weight:700}
