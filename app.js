@@ -415,8 +415,9 @@ function renderPack(w) {
   updateNav("pack", w);
 }
 
-function quizItemHTML(q, n) {
-  const id = "prac-" + n;
+function quizItemHTML(q, n, prefix) {
+  prefix = prefix || "prac";
+  const id = prefix + "-" + n;
   const it = q.it;
   return '<div class="quiz" id="' + id + '"><div class="q"><b>' + n + ".</b>　" + it.q + "</div>" +
     '<div class="opts">' + it.opts.map(function (o) { return '<div class="opt">' + o + "</div>"; }).join("") + "</div>" +
@@ -622,6 +623,92 @@ function updateWeekStats(w) {
 }
 
 /* ============================================================
+   11.5 视图：知识库（卡片索引 + 题库）
+   ============================================================ */
+let libState = { tab: "cards", qsubj: "all", random: null };
+
+function allQuestions() {
+  const out = [];
+  Object.keys(CARDS).forEach(function (id) {
+    const c = CARDS[id];
+    (c.blocks || []).forEach(function (b) {
+      if (b.t !== "quiz") return;
+      (b.items || []).forEach(function (it) {
+        out.push({
+          card: id, subj: b.subj || c.subj || "xc", mod: b.mod || c.title,
+          it: { q: it.q, opts: it.opts, a: it.a, sol: it.sol }
+        });
+      });
+    });
+  });
+  return out;
+}
+
+function cardWeeks() {
+  const map = {};
+  Object.keys(WEEK_PACK).forEach(function (w) {
+    (WEEK_PACK[w] || []).forEach(function (id) {
+      (map[id] = map[id] || []).push(Number(w));
+    });
+  });
+  return map;
+}
+
+function renderLib(tab) {
+  if (tab === "quiz") libState.tab = "quiz";
+  if (tab === "cards") libState.tab = "cards";
+  const qs = allQuestions();
+  const weeks = cardWeeks();
+  const cards = Object.keys(CARDS);
+  const groups = [["xc", "行测"], ["zf", "执法卷"], ["sl", "申论二"]];
+
+  let html = '<div class="page-head"><div><h1>知识库</h1>' +
+    '<div class="sub">' + cards.length + " 张知识卡、" + qs.length + " 道题，按主题整理；周学习包里的内容就是从这些卡组装的。</div></div></div>";
+
+  html += '<div class="section-nav">' +
+    '<a href="#/lib" class="' + (libState.tab === "cards" ? "on" : "") + '">知识点 ' + cards.length + "</a>" +
+    '<a href="#/lib/quiz" class="' + (libState.tab === "quiz" ? "on" : "") + '">题库 ' + qs.length + "</a></div>";
+
+  if (libState.tab === "cards") {
+    html += '<div class="card"><div class="card-h"><h2>知识点索引</h2><span class="tag">点开跳到对应周</span></div>';
+    groups.forEach(function (g) {
+      const list = cards.filter(function (id) { return (CARDS[id].subj || "xc") === g[0]; });
+      if (!list.length) return;
+      html += '<h3 style="margin:12px 0 4px;font-size:13px;color:#2f5597">' + g[1] + "（" + list.length + "）</h3>";
+      list.forEach(function (id) {
+        const c = CARDS[id];
+        const ws = weeks[id] || [];
+        const first = ws[0];
+        const range = ws.length ? (ws.length > 1 ? "第 " + ws[0] + "—" + ws[ws.length - 1] + " 周" : "第 " + ws[0] + " 周") : "";
+        html += '<div class="librow"><div><div class="t">' + c.title + "</div>" +
+          '<div class="m">' + range + (ws.length ? "　·　" + ws.length + " 周用到" : "") + "</div></div>" +
+          (first ? '<a class="go btn sm" href="#/pack/' + first + "/" + id + '">打开 →</a>' : "") + "</div>";
+      });
+    });
+    html += "</div>";
+  } else {
+    let shown = qs;
+    if (libState.random) shown = libState.random;
+    else if (libState.qsubj !== "all") shown = qs.filter(function (x) { return x.subj === libState.qsubj; });
+
+    html += '<div class="card"><div class="card-h"><h2>题库</h2>' +
+      '<span class="tag">' + shown.length + " 题</span>" +
+      '<span class="right"><button class="btn sm" data-act="librand">随机 10 题</button></span></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
+      [["all", "全部"], ["xc", "行测"], ["zf", "执法卷"], ["sl", "申论二"]].map(function (f) {
+        return '<button class="btn sm' + (libState.qsubj === f[0] && !libState.random ? " p" : "") +
+          '" data-act="libsubj" data-subj="' + f[0] + '">' + f[1] + "</button>";
+      }).join("") +
+      (libState.random ? '<button class="btn sm ghost" data-act="liball">退出随机</button>' : "") +
+      "</div>" +
+      shown.map(function (x, i) { return quizItemHTML(x, i + 1, "lib"); }).join("") +
+      "</div>";
+  }
+  main.innerHTML = html;
+  updateNav("lib");
+}
+
+/* ============================================================
    12. 路由
    ============================================================ */
 function route() {
@@ -636,6 +723,7 @@ function route() {
   else if (page === "wrong") renderWrong();
   else if (page === "mock") renderMock();
   else if (page === "data") renderData();
+  else if (page === "lib") renderLib(parts[1] || "cards");
   else renderWeek(currentWeek());
   const anchor = parts[2] ? document.getElementById(parts[2]) : null;
   if (anchor) anchor.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -757,6 +845,14 @@ document.addEventListener("click", e => {
     if (!confirm("删除这条模考记录？")) return;
     S.mocks = S.mocks.filter(x => x.id !== el.dataset.id);
     save(); renderMock();
+  } else if (act === "libsubj") {
+    libState.qsubj = el.dataset.subj; libState.random = null; renderLib("quiz");
+  } else if (act === "liball") {
+    libState.qsubj = "all"; libState.random = null; renderLib("quiz");
+  } else if (act === "librand") {
+    const pool = allQuestions().slice();
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+    libState.random = pool.slice(0, 10); libState.qsubj = "all"; renderLib("quiz");
   } else if (act === "print") {
     window.print();
   } else if (act === "go") {
