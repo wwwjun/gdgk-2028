@@ -421,7 +421,8 @@ function quizItemHTML(q, n, prefix) {
   prefix = prefix || "prac";
   const id = prefix + "-" + n;
   const it = q.it;
-  return '<div class="quiz" id="' + id + '" data-card="' + esc(q.card || "") + '" data-q="' + esc(it.q) + '">' +
+  return '<div class="quiz" id="' + id + '" data-card="' + esc(q.card || "") + '" data-wrong="' + esc(q.wrongId || "") +
+    '" data-q="' + esc(it.q) + '">' +
     '<div class="q"><b>' + n + ".</b>　" + it.q + "</div>" +
     '<div class="opts">' + it.opts.map(function (o) { return '<div class="opt">' + o + "</div>"; }).join("") + "</div>" +
     '<div class="bar"><button class="btn sm" data-act="rev" data-target="' + id + '">看答案</button>' +
@@ -460,7 +461,8 @@ function renderWrong() {
   let html = '<div class="page-head"><div><h1>错题本</h1>' +
     '<div class="sub">每道题自动归到知识点；同一知识点错得多，就是下一步要补的地方。</div></div>' +
     '<div class="spacer"></div><span class="chip">共 ' + total + ' 道</span>' +
-    '<span class="chip ok">已掌握 ' + mastered + " 道</span></div>";
+    '<span class="chip ok">已掌握 ' + mastered + " 道</span>" +
+    '<a class="btn p sm" href="#/retry" style="margin-left:8px">错题重练 →</a></div>';
 
   if (kpRank.length) {
     html += '<div class="card"><div class="card-h"><h2>按知识点看</h2><span class="tag">点一下只看这个知识点</span></div>' +
@@ -517,7 +519,7 @@ function renderWrong() {
         "<span>·</span><span>" + esc(x.source) + "</span><span>·</span><span>" + x.date + "</span>" +
         '<span class="pill">' + esc(x.reason) + "</span>" +
         (kp ? '<span class="chip" style="background:#f0f5fb;color:#2f4c8a;border-color:#dbe6f3">' + esc(kp) + "</span>" : '<span class="pill">未归类</span>') +
-        (x.mastered ? '<span class="chip ok">已掌握</span>' : "") +
+        (x.mastered ? '<span class="chip ok">已掌握</span>' : (x.streak ? '<span class="chip">连对 ' + x.streak + "/3</span>" : "")) +
         '<span style="margin-left:auto"></span>' +
         '<button class="link" data-act="editW" data-id="' + x.id + '">' + (isEd ? "取消" : "编辑") + "</button>" +
         '<button class="link" data-act="masterW" data-id="' + x.id + '">' + (x.mastered ? "标记未掌握" : "标记已掌握") + "</button>" +
@@ -834,6 +836,24 @@ function guessKp(text) {
   return null;
 }
 
+function findQuestionByText(text) {
+  if (!text) return null;
+  const key = String(text).slice(0, 24);
+  let hit = null;
+  Object.keys(CARDS).forEach(function (id) {
+    if (hit) return;
+    (CARDS[id].blocks || []).forEach(function (b) {
+      if (hit || b.t !== "quiz") return;
+      (b.items || []).forEach(function (it) {
+        if (!hit && (it.q === text || String(it.q).indexOf(key) === 0)) {
+          hit = { card: id, subj: b.subj || CARDS[id].subj || "xc", mod: b.mod || CARDS[id].title, it: it };
+        }
+      });
+    });
+  });
+  return hit;
+}
+
 function masteryOf(id) {
   const p = (S.prac || {})[id] || {};
   const ok = p.ok || 0, bad = p.bad || 0;
@@ -877,6 +897,48 @@ function kpOf(text, explicit) {
 }
 
 /* ============================================================
+   11.6 视图：错题重练
+   ============================================================ */
+function renderRetry() {
+  const active = (S.wrong || []).filter(function (x) { return !x.mastered; });
+  const items = [];
+  active.forEach(function (w) {
+    const q = findQuestionByText(w.q || w.note);
+    if (q) items.push({ w: w, q: q });
+  });
+  const show = items.slice(0, 10);
+  const noQ = active.length - items.length;
+
+  let html = '<div class="page-head"><div><h1>错题重练</h1>' +
+    '<div class="sub">只做错题本里的题；连续答对 3 次自动移出，答错则重新计数。</div></div>' +
+    '<div class="spacer"></div><a class="btn" href="#/wrong">← 错题本</a></div>';
+
+  html += '<div class="grid g3" style="margin-bottom:14px">' +
+    '<div class="kpi"><div class="lab">未掌握错题</div><div class="val">' + active.length + '</div></div>' +
+    '<div class="kpi"><div class="lab">本轮可练</div><div class="val">' + show.length + '</div></div>' +
+    '<div class="kpi"><div class="lab">已连对 3 次</div><div class="val">' + (S.wrong || []).filter(function (x) { return x.mastered; }).length + '</div></div>' +
+    "</div>";
+
+  if (noQ > 0) {
+    html += '<div class="warnbox">有 ' + noQ + ' 道手动记录的错题找不到原题（只记了文字），这些题不会出现在重练里。</div>';
+  }
+
+  if (!show.length) {
+    html += '<div class="card"><div class="empty">没有可重练的错题。去题库做题，做错的会自动进来。</div></div>';
+  } else {
+    html += '<div class="card"><div class="card-h"><h2>本轮题目</h2><span class="tag">' + show.length + ' 题</span>' +
+      '<span class="right">连对 3 次即移出</span></div>' +
+      show.map(function (o, i) {
+        return '<div class="small muted" id="streak-' + o.w.id + '" style="margin:10px 0 2px">原错题：' +
+          esc(o.w.kp || o.w.module || "未归类") + "　·　已连对 " + (o.w.streak || 0) + "/3</div>" +
+          quizItemHTML({ it: o.q.it, subj: o.q.subj, mod: o.q.mod, card: o.q.card, kp: o.q.mod, wrongId: o.w.id }, i + 1, "retry");
+      }).join("") + "</div>";
+  }
+  main.innerHTML = html;
+  updateNav("retry");
+}
+
+/* ============================================================
    12. 路由
    ============================================================ */
 function route() {
@@ -892,6 +954,7 @@ function route() {
   else if (page === "mock") renderMock();
   else if (page === "data") renderData();
   else if (page === "lib") renderLib(parts[1] || "cards", parts[2] || null);
+  else if (page === "retry") renderRetry();
   else renderWeek(currentWeek());
   const anchor = parts[2] ? document.getElementById(parts[2]) : null;
   if (anchor) anchor.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1080,7 +1143,27 @@ document.addEventListener("click", e => {
         });
       }
     }
+    if (box.dataset.wrong) {
+      const w = (S.wrong || []).find(function (x) { return x.id === box.dataset.wrong; });
+      if (w) {
+        if (ok) {
+          w.streak = (w.streak || 0) + 1;
+          if (w.streak >= 3) { w.mastered = true; w.masteredAt = todayISO(); }
+        } else {
+          w.streak = 0;
+        }
+      }
+    }
     save();
+    if (box.dataset.wrong) {
+      const w2 = (S.wrong || []).find(function (x) { return x.id === box.dataset.wrong; });
+      const lab = document.getElementById("streak-" + box.dataset.wrong);
+      if (w2 && lab) {
+        lab.textContent = w2.mastered
+          ? "已连续答对 3 次，已移出错题本"
+          : "原错题：" + (w2.kp || w2.module || "未归类") + "　·　已连对 " + (w2.streak || 0) + "/3";
+      }
+    }
     box.dataset.marked = ok ? "ok" : "bad";
     $$(".markbar button", box).forEach(function (b) { b.disabled = true; });
     const lab = box.querySelector(".marked");
