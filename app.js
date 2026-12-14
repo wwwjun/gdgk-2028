@@ -1,0 +1,808 @@
+/* 2028 广东省考备考工作台 · 逻辑与视图 */
+function packOf(w) {
+  const c = CONTENT[w];
+  if (c && c.pack) return c.pack;
+  const ids = WEEK_PACK[w];
+  if (!ids) return null;
+  const secs = ids.map(function (id) { return CARDS[id]; }).filter(Boolean);
+  return secs.length ? { sections: secs } : null;
+}
+
+/* ============================================================
+   1. 工具函数
+   ============================================================ */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const pad2 = n => String(n).padStart(2, "0");
+const iso = d => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+const todayISO = () => iso(new Date());
+function parseISO(s) { const a = s.split("-").map(Number); return new Date(a[0], a[1] - 1, a[2]); }
+function addDays(d, n) { const x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+function fmtShort(s) { const d = parseISO(s); return (d.getMonth() + 1) + "/" + d.getDate(); }
+function md(s) { const d = parseISO(s); return pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+function fmtCN(s) { const d = parseISO(s); return (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 周" + "日一二三四五六"[d.getDay()]; }
+function weekStart(n) { return addDays(parseISO(START), 7 * (n - 1)); }
+function weekEnd(n) { return addDays(weekStart(n), 6); }
+function weekISO(n) { return [iso(weekStart(n)), iso(weekEnd(n))]; }
+function phaseOf(n) { for (const p of PHASES) if (n >= p.s && n <= p.e) return p; return PHASES[0]; }
+function currentWeek() {
+  const t = todayISO();
+  if (t <= START) return 1;
+  const diff = Math.floor((parseISO(t) - parseISO(START)) / 86400000);
+  return Math.max(1, Math.min(TOTAL_WEEKS, Math.floor(diff / 7) + 1));
+}
+function daysToExam() { return Math.round((parseISO(EXAM) - parseISO(todayISO())) / 86400000); }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+const SUBJ = {
+  xc: { name: "行测", cls: "xc" },
+  zf: { name: "执法卷", cls: "zf" },
+  sl: { name: "申论二", cls: "sl" },
+  fp: { name: "复盘", cls: "fp" }
+};
+function subjTag(s) {
+  const x = SUBJ[s] || SUBJ.fp;
+  return '<span class="subj ' + x.cls + '">' + x.name + "</span>";
+}
+
+/* ============================================================
+   2. 状态
+   ============================================================ */
+const DEFAULT_STATE = { v: 1, tasks: {}, time: {}, wrong: [], mocks: [], reviews: {} };
+let S = loadState();
+let storageOK = true;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    const o = JSON.parse(raw);
+    return Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), o);
+  } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; }
+  catch (e) { storageOK = false; }
+}
+
+function toast(msg, isErr) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.className = "toast on" + (isErr ? " err" : "");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.className = "toast"; }, 1900);
+}
+
+/* ============================================================
+   3. 任务单元
+   ============================================================ */
+function unitsOf(w) {
+  const row = WEEKS[w - 1];
+  return [
+    { id: "w" + w + "-xc", s: "xc", t: row[0], day: null },
+    { id: "w" + w + "-zf", s: "zf", t: row[1], day: null },
+    { id: "w" + w + "-sl", s: "sl", t: row[2], day: null }
+  ];
+}
+function isDone(id) { return !!(S.tasks[id] && S.tasks[id].done); }
+function weekStats(w) {
+  const u = unitsOf(w);
+  const d = u.filter(x => isDone(x.id)).length;
+  return { done: d, total: u.length, pct: u.length ? d / u.length : 0 };
+}
+function overallStats() {
+  let done = 0, total = 0;
+  for (let w = 1; w <= TOTAL_WEEKS; w++) { const s = weekStats(w); done += s.done; total += s.total; }
+  return { done, total, pct: total ? done / total : 0 };
+}
+function streak() {
+  const days = new Set(Object.values(S.tasks).filter(t => t.done && t.at).map(t => t.at));
+  let n = 0, d = parseISO(todayISO());
+  if (!days.has(iso(d))) d = addDays(d, -1);
+  while (days.has(iso(d))) { n++; d = addDays(d, -1); }
+  return n;
+}
+function totalMinutes() {
+  return Object.values(S.time || {}).reduce((a, b) => a + (b || 0), 0);
+}
+
+/* ============================================================
+   4. 渲染：通用
+   ============================================================ */
+const main = $("#main");
+
+function blockHTML(b) {
+  switch (b.t) {
+    case "p": return "<p>" + b.x + "</p>";
+    case "h": return "<h3>" + b.x + "</h3>";
+    case "ul": return "<ul>" + b.x.map(i => "<li>" + i + "</li>").join("") + "</ul>";
+    case "ol": return "<ol>" + b.x.map(i => "<li>" + i + "</li>").join("") + "</ol>";
+    case "tip": return '<div class="tip"><span class="k">' + (b.k || "提示") + "</span><div>" + b.x + "</div></div>";
+    case "warn": return '<div class="warnbox">' + b.x + "</div>";
+    case "good": return '<div class="good">' + b.x + "</div>";
+    case "quote": return '<div class="quote"><div class="lab">' + (b.lab || "材料") + "</div>" + b.x + "</div>";
+    case "table":
+      return '<table class="tb"><thead><tr>' + b.head.map(h => "<th>" + h + "</th>").join("") +
+        "</tr></thead><tbody>" + b.rows.map(r => "<tr>" + r.map(c => "<td>" + c + "</td>").join("") + "</tr>").join("") +
+        "</tbody></table>";
+    case "ex":
+      return b.items.map((e, i) =>
+        '<div class="ex"><div class="q"><b>例 ' + (i + 1) + "</b>　" + e.q + "</div>" +
+        "<details><summary>看解析</summary><div class=\"sol\">" + e.sol + "</div></details></div>").join("");
+    case "quiz":
+      return b.items.map((q, i) => {
+        const qid = b.qid + "-" + (i + 1);
+        return '<div class="quiz" id="' + qid + '"><div class="q"><b>' + (i + 1) + ".</b>　" + q.q + "</div>" +
+          '<div class="opts">' + q.opts.map(o => '<div class="opt">' + o + "</div>").join("") + "</div>" +
+          '<div class="bar"><button class="btn sm" data-act="rev" data-target="' + qid + '">看答案</button>' +
+          '<button class="link" data-act="q2w" data-subj="' + (b.subj || "zf") + '" data-mod="' + esc(b.mod || "") +
+          '" data-q="' + esc(q.q + " 【" + q.opts.join(" ") + "】") + '">记入错题</button></div>' +
+          '<div class="ans"><b>答案：' + q.a + "</b><br>" + q.sol + "</div></div>";
+      }).join("");
+    default: return "";
+  }
+}
+
+/* 阶段验收（只在这几周出现） */
+const GATES = {
+  11: { title: "阶段一验收", desc: "资料分析 ≥80%、判断 ≥70%、言语 ≥70%；能默画行政法体系图。达标再往下走，不达标补 1—2 周。" },
+  28: { title: "阶段二验收", desc: "行测整卷 ≥62；执法卷客观题 ≥70%；申论二 ≥60。" },
+  42: { title: "阶段三验收", desc: "行测连续三次 ≥70；执法整卷 ≥70；申论二 ≥65。" },
+  48: { title: "报名完成", desc: "报名成功、缴费确认、卷种锁定；接下来只剩调状态。" },
+  51: { title: "笔试周", desc: "2027-12-05（预计）。这一周只做三件事：看错题本、默写必背清单、把作息调到考试时间。" }
+};
+
+/* 有余力再做：按阶段给几条，不追踪、不做也不影响进度 */
+const EXTRAS = {
+  p1: ["数字推理 10 题找手感", "素材 2 条（基层治理 / 数字赋能）", "时政 3 条", "读 1 篇申论范文"],
+  p2: ["错题回看 20 道", "读 1 篇申论范文", "时政 3 条", "数字推理 25 题"],
+  p3: ["错题三刷 1 次", "弱项加练 1 套", "素材 2 条"],
+  p4: ["翻一遍错题本", "默写必背清单 1 遍"],
+  p5: ["只看错题本与必背清单", "把作息调到考试时间"]
+};
+
+/* 每个里程碑的「达标」标准：按关键词给一句可验证的话 */
+const CRIT = {
+  xc: [
+    [/摸底/, "摸底卷有分数，知道自己的起点"],
+    [/全真模考/, "按考试时段全真做两次，分数稳定"],
+    [/整卷/, "限时 90 分钟，达到阶段目标分（含涂卡）"],
+    [/真题回顾/, "近 5 年真题过一遍，重点看错题"],
+    [/错题/, "错题三刷，同类不再错"],
+    [/资料/, "单篇 5 题 6 分钟内，正确率 ≥80%"],
+    [/图形/, "图形题 30 秒内决断，正确率 ≥70%"],
+    [/判断/, "正确率 ≥70%"],
+    [/言语/, "正确率 ≥75%"],
+    [/数量|数字推理/, "数字推理 5 题对 4；数学运算只做会做的"],
+    [/政治/, "多选题不丢分"],
+    [/常识/, "不专门投入，凭积累"],
+    [/混合|套题/, "限时完成，正确率不低于 70%"],
+    [/./, "按计划完成，正确率不低于阶段目标"]
+  ],
+  zf: [
+    [/整套/, "限时 150 分钟，客观题 ≥78%"],
+    [/真题/, "按模块做完，能说出每题考哪一条"],
+    [/必背|默写/, "默写全对，考前只看这一页"],
+    [/新法/, "记录 3 部新规的要点与考法"],
+    [/案例/, "四步法能独立走完：定性—找法—说理—结论"],
+    [/错题/, "回查错题，同类不再错"],
+    [/法治理论|习近平/, "核心要义能默写，50 题 ≥70%"],
+    [/客观题|混合/, "正确率 ≥75%"],
+    [/法/, "单部法 80 题，正确率 ≥75%"],
+    [/./, "按计划完成，正确率不低于阶段目标"]
+  ],
+  sl: [
+    [/复盘/, "四问写完，下周计划定下来"],
+    [/拆题/, "材料能拆出问题/原因/对策；概括每道踩中 4 点以上"],
+    [/整套|套/, "限时 150 分钟写完，字数达标"],
+    [/大作文/, "40 分钟 900 字，结构完整、扣题"],
+    [/概括/, "每道踩中 4 个以上要点"],
+    [/对策/, "3 条可操作实招，与问题一一对应"],
+    [/贯彻/, "格式正确、语体匹配"],
+    [/素材/, "2 条能直接写进作文的素材"],
+    [/./, "按计划完成"]
+  ]
+};
+
+function criterion(subj, text) {
+  const rules = CRIT[subj] || CRIT.xc;
+  for (const r of rules) if (r[0].test(text)) return r[1];
+  return "按计划完成";
+}
+
+/* ============================================================
+   5. 视图：本周
+   ============================================================ */
+function renderWeek(w) {
+  w = Math.max(1, Math.min(TOTAL_WEEKS, w || currentWeek()));
+  const p = phaseOf(w);
+  const [ws, we] = weekISO(w);
+  const st = weekStats(w);
+  const R = 52, C = 2 * Math.PI * R;
+  const t = todayISO();
+  const preStart = t < START;
+  const afterExam = daysToExam() < 0;
+  const isCur = w === currentWeek();
+  const row = WEEKS[w - 1];
+  const r5 = n => Math.max(5, Math.round(n / 5) * 5);
+  const lo = r5(row[3] - 5), hi = r5(row[3] + 2);
+
+  let html = '<div class="hero"><div class="eyebrow">' + p.name + " · " + p.desc + "</div>" +
+    "<h1>第 " + w + " 周" + (isCur ? "　·　本周" : "") + "</h1>" +
+    '<div class="dates">' + fmtCN(ws) + " — " + fmtCN(we) +
+      (preStart && w === 1 ? "　·　距开营 " + Math.round((parseISO(START) - parseISO(t)) / 86400000) + " 天" : "") + "</div>" +
+    '<div class="row">' +
+      '<div class="stat"><b>' + st.done + " / " + st.total + "</b> 里程碑</div>" +
+      '<div class="stat"><b>' + lo + "—" + hi + ' h</b> 参考投入</div>' +
+      '<div class="stat"><b>' + (afterExam ? "已考完" : daysToExam() + " 天") + "</b>距笔试</div>" +
+      '<div class="ring-wrap"><div class="ring-txt"><b id="pctTxt">' + Math.round(st.pct * 100) + '%</b>完成度</div>' +
+        '<svg class="ring" viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="' + R + '"></circle>' +
+        '<circle class="fg" id="ringFg" cx="60" cy="60" r="' + R + '" style="stroke-dasharray:' +
+        (C * st.pct).toFixed(1) + " " + C.toFixed(1) + '"></circle></svg></div>' +
+    "</div></div>";
+
+  const g = GATES[w];
+  if (g) {
+    html += '<div class="card gate"><div class="card-h"><h2>' + g.title + "</h2>" +
+      '<span class="tag">第 ' + w + ' 周</span></div><p class="small" style="margin:0">' + g.desc + "</p></div>";
+  }
+
+  html += '<div class="card"><div class="card-h"><h2>本周三个里程碑</h2><span class="tag">做完打勾</span>' +
+    '<span class="right">顺序、时间自定</span></div>' +
+    '<p class="muted small" style="margin:-2px 0 8px">不排到天：一周内完成这三件事就算达标，哪天做、分几次都随你。</p>' +
+    unitsOf(w).map(goalHTML).join("");
+  if (row[4]) {
+    html += '<div class="tip" style="margin-top:12px"><span class="k">本周备注</span><div>' + row[4] + "</div></div>";
+  }
+  html += '<div class="tip" style="margin-top:8px"><span class="k">投入</span><div>参考 ' + lo + "—" + hi +
+    " 小时，可拆成 3—6 次；每周至少留一次 3 小时以上的整块时间，用来做限时训练。</div></div></div>";
+
+  const ex = EXTRAS[p.color] || [];
+  if (ex.length) {
+    html += '<div class="card"><div class="card-h"><h2>有余力再做</h2><span class="tag">不做也不影响进度</span></div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+      ex.map(x => '<span class="chip">' + x + "</span>").join("") + "</div></div>";
+  }
+
+  const wkPack = packOf(w);
+  const hasPack = !!wkPack;
+  html += '<div class="card"><div class="card-h"><h2>学习包</h2>' +
+    '<span class="tag">' + (hasPack ? "知识点＋例题＋自测" : "要点版") + "</span>" +
+    '<span class="right"><a href="#/pack/' + w + '">打开完整学习包 →</a></span></div>';
+  if (hasPack) {
+    html += '<div class="grid g3">' + wkPack.sections.slice(0, 4).map(s =>
+      '<a class="kpi" href="#/pack/' + w + '" style="display:block"><div class="lab">' + s.nav +
+      '</div><div style="font-size:14px;font-weight:600;color:#1f3864;margin-top:4px">' + s.title.replace(/^[一二三四五]、/, "") +
+      "</div></a>").join("") + "</div>";
+  } else if (CONTENT[w] && CONTENT[w].points) {
+    html += '<ul style="margin:0;padding-left:20px">' + CONTENT[w].points.map(x => "<li>" + x + "</li>").join("") + "</ul>";
+  } else {
+    html += '<p class="muted small" style="margin:0">这一周按上面三个里程碑执行即可；详细学习包目前开放到第 4 周，后续按进度补充。</p>';
+  }
+  html += "</div>";
+
+  const rv = S.reviews[w] || {};
+  html += '<div class="card"><div class="card-h"><h2>周复盘</h2><span class="tag">周日 10—30 分钟</span>' +
+    '<span class="right">自动保存</span></div>' +
+    '<form data-form="review" data-week="' + w + '">' +
+    '<div class="row2"><div class="field"><label>① 三个里程碑完成了几个</label><input name="rate" value="' + esc(rv.rate || "") + '" placeholder="如 2/3"></div>' +
+    '<div class="field"><label>② 最大的进步（具体到题型）</label><input name="good" value="' + esc(rv.good || "") + '" placeholder="一句话"></div></div>' +
+    '<div class="field"><label>③ 最大的问题（只写一个）</label><input name="bad" value="' + esc(rv.bad || "") + '" placeholder="一句话"></div>' +
+    '<div class="field"><label>④ 下周只改一件事</label><input name="next" value="' + esc(rv.next || "") + '" placeholder="一句话"></div>' +
+    '<div class="row2"><div class="field"><label>状态</label><select name="status">' +
+    ["正常推进", "落后", "补课", "停滞"].map(s => '<option' + (rv.status === s ? " selected" : "") + ">" + s + "</option>").join("") +
+    '</select></div><div class="field" style="justify-content:flex-end"><button class="btn p" type="submit">保存复盘</button></div></div>' +
+    "</form></div>";
+
+  html += '<div class="card" style="display:flex;align-items:center;gap:10px">' +
+    (w > 1 ? '<a class="btn" href="#/week/' + (w - 1) + '">← 第 ' + (w - 1) + " 周</a>" : "") +
+    '<a class="btn ghost" href="#/plan">全部 51 周</a>' +
+    (w < TOTAL_WEEKS ? '<a class="btn" href="#/week/' + (w + 1) + '">第 ' + (w + 1) + " 周 →</a>" : "") +
+    '<span class="spacer"></span><span class="muted small">阶段：' + p.name + "（第 " + p.s + "—" + p.e + " 周）</span>" +
+    '<button class="btn ghost" data-act="print">打印本周</button></div>';
+
+  main.innerHTML = html;
+  updateNav("week", w);
+}
+
+function goalHTML(u) {
+  const done = isDone(u.id);
+  const title = esc(u.t).replace(/^(行测|执法卷|申论二|申论)\s*[：:·]?\s*/, "");
+  return '<label class="task goal ' + (done ? "done" : "") + '"><input type="checkbox" data-task="' + u.id + '"' +
+    (done ? " checked" : "") + '><div class="body"><div class="t">' + subjTag(u.s) + title + "</div>" +
+    '<div class="m">达标：' + criterion(u.s, u.t) + "</div></div></label>";
+}
+
+/* ============================================================
+   6. 视图：51 周计划
+   ============================================================ */
+function renderPlan() {
+  const cur = currentWeek();
+  let rows = "";
+  for (let w = 1; w <= TOTAL_WEEKS; w++) {
+    const p = phaseOf(w);
+    const st = weekStats(w);
+    const [ws, we] = weekISO(w);
+    const row = WEEKS[w - 1];
+    rows += '<tr class="' + (w === cur ? "cur" : "") + '" data-act="go" data-w="' + w + '" style="cursor:pointer">' +
+      '<td class="wk">' + w + (w === cur ? " ●" : "") + "</td>" +
+      "<td class=\"nowrap muted\">" + fmtShort(ws) + "—" + fmtShort(we) + "</td>" +
+      '<td><span class="pill ' + p.color + '">' + p.name + "</span></td>" +
+      '<td class="hx">' + esc(row[0]) + "</td>" +
+      '<td class="zf">' + esc(row[1]) + "</td>" +
+      '<td class="sl">' + esc(row[2]) + "</td>" +
+      '<td style="min-width:90px"><div class="mini"><i style="width:' + Math.round(st.pct * 100) + '%"></i></div>' +
+      '<span class="small muted">' + st.done + "/" + st.total + "</span></td></tr>";
+  }
+  main.innerHTML = '<div class="page-head"><div><h1>51 周计划</h1>' +
+    '<div class="sub">一周只做三个里程碑，点任意一行查看；蓝点是你现在所在的周。</div></div>' +
+    '<div class="spacer"></div><a class="btn p" href="#/week/' + cur + '">回到本周</a></div>' +
+    '<div class="card flat" style="max-height:calc(100vh - 210px);overflow:auto">' +
+    '<table class="ptable"><thead><tr><th>周</th><th>日期</th><th>阶段</th><th>行测</th><th>执法卷</th><th>申论二</th><th>里程碑</th></tr></thead>' +
+    "<tbody>" + rows + "</tbody></table></div>";
+  updateNav("plan");
+}
+
+/* ============================================================
+   7. 视图：学习包
+   ============================================================ */
+function renderPack(w) {
+  w = Math.max(1, Math.min(TOTAL_WEEKS, w || currentWeek()));
+  const c = CONTENT[w];
+  const pack = packOf(w);
+  if (!pack) {
+    let body = "";
+    if (c && c.points) body = "<ul>" + c.points.map(x => "<li>" + x + "</li>").join("") + "</ul>";
+    main.innerHTML = '<div class="page-head"><div><h1>第 ' + w + " 周 · 学习包</h1>" +
+      '<div class="sub">详细学习包正在逐周补齐，这一周按三个里程碑执行即可。</div></div>' +
+      '<div class="spacer"></div><a class="btn" href="#/week/' + w + '">← 返回本周任务</a></div>' +
+      '<div class="card prose"><h3>本周要点</h3>' + (body || "<p class=\"muted\">这一周没有专属知识卡：执行上面的三个里程碑，方法类问题回看第 1 周学习包。</p>") + "</div>";
+    updateNav("pack", w);
+    return;
+  }
+  const secs = pack.sections;
+  let html = '<div class="page-head"><div><h1>第 ' + w + " 周 · 学习包</h1>" +
+    '<div class="sub">' + fmtCN(weekISO(w)[0]) + " — " + fmtCN(weekISO(w)[1]) + "　·　" + phaseOf(w).name + "</div></div>" +
+    '<div class="spacer"></div><a class="btn" href="#/week/' + w + '">← 返回本周任务</a></div>' +
+    '<div class="section-nav">' + secs.map(s => '<a href="#/pack/' + w + "/" + s.id + '">' + s.nav + "</a>").join("") + "</div>";
+
+  secs.forEach(s => {
+    html += '<div class="card prose" id="' + s.id + '"><div class="card-h"><h2>' + s.title + "</h2></div>";
+    s.blocks.forEach(b => {
+      if (b.t === "quiz") b.qid = "q-" + w + "-" + s.id;
+      if (b.t === "quiz" && !b.subj) b.subj = s.subj || "xc";
+      if (b.t === "quiz" && !b.mod) b.mod = s.title.replace(/^[一二三四五]、/, "");
+      html += blockHTML(b);
+    });
+    html += "</div>";
+  });
+  html += '<div class="card center muted small">学完这一包，回到 <a href="#/week/' + w + '">本周任务</a> 打勾；做错的题点「记入错题」，会自动进错题本。</div>';
+  main.innerHTML = html;
+  updateNav("pack", w);
+}
+
+/* ============================================================
+   8. 视图：错题本
+   ============================================================ */
+let wFilter = { subj: "all", reason: "all", q: "" };
+let editingId = null;
+
+function renderWrong() {
+  const list = S.wrong.slice().reverse().filter(x => {
+    if (wFilter.subj !== "all" && x.subject !== wFilter.subj) return false;
+    if (wFilter.reason !== "all" && x.reason !== wFilter.reason) return false;
+    if (wFilter.q) {
+      const s = (x.source + " " + x.note + " " + x.module).toLowerCase();
+      if (s.indexOf(wFilter.q.toLowerCase()) < 0) return false;
+    }
+    return true;
+  });
+  const total = S.wrong.length, mastered = S.wrong.filter(x => x.mastered).length;
+
+  let html = '<div class="page-head"><div><h1>错题本</h1>' +
+    '<div class="sub">只记三样：来源、错因、正确思路。抄题干是浪费时间。</div></div><div class="spacer"></div>' +
+    '<span class="chip">共 ' + total + ' 道</span><span class="chip ok">已掌握 ' + mastered + " 道</span></div>";
+
+  html += '<div class="card"><div class="card-h"><h2>手动记一道</h2><span class="right">学习包里的「记入错题」会自动带过来</span></div>' +
+    '<form data-form="wrong"><div class="row3">' +
+    '<div class="field"><label>科目</label><select name="subject">' +
+    Object.keys(SUBJ).filter(k => k !== "fp").map(k => "<option value=\"" + k + "\">" + SUBJ[k].name + "</option>").join("") +
+    "</select></div>" +
+    '<div class="field"><label>模块</label><input name="module" placeholder="如 资料分析·比重"></div>' +
+    '<div class="field"><label>来源</label><input name="source" placeholder="如 2026 广东行测 43 题"></div></div>' +
+    '<div class="row2"><div class="field"><label>错因</label><select name="reason">' +
+    ["知识盲区", "审题偏差", "方法不对", "速度不够", "心态波动"].map(x => "<option>" + x + "</option>").join("") +
+    '</select></div><div class="field"><label>正确思路（一句话：下次遇到怎么做）</label>' +
+    '<input name="note" placeholder="如 先看选项差距，差距大用截位直除"></div></div>' +
+    '<button class="btn p" type="submit">加入错题本</button></form></div>';
+
+  html += '<div class="card"><div class="card-h"><h2>全部错题</h2><span class="right">' + list.length + " 条</span></div>" +
+    '<div class="row3" style="margin-bottom:6px">' +
+    '<div class="field" style="margin:0"><label>科目</label><select id="fSubj">' +
+    '<option value="all">全部</option>' + Object.keys(SUBJ).filter(k => k !== "fp").map(k =>
+      '<option value="' + k + '"' + (wFilter.subj === k ? " selected" : "") + ">" + SUBJ[k].name + "</option>").join("") + "</select></div>" +
+    '<div class="field" style="margin:0"><label>错因</label><select id="fReason">' +
+    '<option value="all">全部</option>' + ["知识盲区", "审题偏差", "方法不对", "速度不够", "心态波动"].map(x =>
+      '<option' + (wFilter.reason === x ? " selected" : "") + ">" + x + "</option>").join("") + "</select></div>" +
+    '<div class="field" style="margin:0"><label>搜索</label><input id="fQ" value="' + esc(wFilter.q) + '" placeholder="模块/来源/思路"></div></div>';
+
+  if (!list.length) html += '<div class="empty">还没有错题。做题时点「记入错题」，或在上面手动添加。</div>';
+  else {
+    html += '<div class="wlist">' + list.map(x => {
+      const isEd = editingId === x.id;
+      return '<div class="witem"><div class="top">' + subjTag(x.subject) + "<span>" + esc(x.module) + "</span>" +
+        "<span>·</span><span>" + esc(x.source) + "</span><span>·</span><span>" + x.date + "</span>" +
+        '<span class="pill">' + esc(x.reason) + "</span>" + (x.mastered ? '<span class="chip ok">已掌握</span>' : "") +
+        '<span style="margin-left:auto"></span>' +
+        '<button class="link" data-act="editW" data-id="' + x.id + '">' + (isEd ? "取消" : "编辑") + "</button>" +
+        '<button class="link" data-act="masterW" data-id="' + x.id + '">' + (x.mastered ? "标记未掌握" : "标记已掌握") + "</button>" +
+        '<button class="link" data-act="delW" data-id="' + x.id + '">删除</button></div>' +
+        (isEd
+          ? '<div class="field" style="margin-top:6px"><textarea id="ed-' + x.id + '">' + esc(x.note) + "</textarea>" +
+            '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn p sm" data-act="saveW" data-id="' + x.id + '">保存</button>' +
+            '<button class="btn sm" data-act="editW" data-id="' + x.id + '">取消</button></div></div>'
+          : '<div class="note">' + (x.note ? esc(x.note) : '<span class="muted">（还没写正确思路）</span>') + "</div>") +
+        "</div>";
+    }).join("") + "</div>";
+  }
+  html += "</div>";
+  main.innerHTML = html;
+  updateNav("wrong");
+}
+
+/* ============================================================
+   9. 视图：模考
+   ============================================================ */
+function renderMock() {
+  const mocks = S.mocks.slice().sort((a, b) => a.date < b.date ? 1 : -1);
+  const xc = mocks.filter(m => m.type === "行测").slice().reverse();
+  let spark = "";
+  if (xc.length > 1) {
+    const W = 560, H = 120, pad = 22;
+    const vals = xc.map(m => +m.total || 0);
+    const mn = Math.min.apply(null, vals) - 2, mx = Math.max.apply(null, vals) + 2;
+    const pts = vals.map((v, i) => {
+      const x = pad + i * (W - pad * 2) / (vals.length - 1);
+      const y = H - pad - (v - mn) / (mx - mn) * (H - pad * 2);
+      return x.toFixed(1) + "," + y.toFixed(1);
+    }).join(" ");
+    spark = '<div class="card"><div class="card-h"><h2>行测分数曲线</h2><span class="right">' + xc.length + " 次</span></div>" +
+      '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;height:130px">' +
+      '<polyline fill="none" stroke="#2e75b6" stroke-width="2.5" points="' + pts + '"></polyline>' +
+      vals.map((v, i) => {
+        const x = pad + i * (W - pad * 2) / (vals.length - 1);
+        const y = H - pad - (v - mn) / (mx - mn) * (H - pad * 2);
+        return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.5" fill="#2e75b6"></circle>';
+      }).join("") + "</svg>" +
+      '<div class="muted small">最低 ' + Math.min.apply(null, vals) + "　最高 " + Math.max.apply(null, vals) + "</div></div>";
+  }
+
+  let html = '<div class="page-head"><div><h1>模考记录</h1>' +
+    '<div class="sub">只看 5 次均值，不看单次波动。</div></div><div class="spacer"></div>' +
+    '<span class="chip">共 ' + mocks.length + " 次</span></div>" +
+    '<div class="card"><div class="card-h"><h2>记一次模考</h2></div>' +
+    '<form data-form="mock"><div class="row3">' +
+    '<div class="field"><label>日期</label><input type="date" name="date" value="' + todayISO() + '"></div>' +
+    '<div class="field"><label>类型</label><select name="type"><option>行测</option><option>执法卷</option><option>申论二</option></select></div>' +
+    '<div class="field"><label>总分</label><input name="total" type="number" step="0.5" placeholder="如 68"></div></div>' +
+    '<div class="row3">' +
+    '<div class="field"><label>资料分析正确率 %</label><input name="p1" type="number" placeholder="如 82"></div>' +
+    '<div class="field"><label>判断推理正确率 %</label><input name="p2" type="number" placeholder="如 70"></div>' +
+    '<div class="field"><label>言语理解正确率 %</label><input name="p3" type="number" placeholder="如 75"></div></div>' +
+    '<div class="field"><label>备注（最大失分点 / 下周动作）</label><input name="note" placeholder="一句话"></div>' +
+    '<button class="btn p" type="submit">保存</button></form></div>' + spark;
+
+  if (!mocks.length) {
+    html += '<div class="card"><div class="empty">还没有模考记录。第一次摸底卷做完就记一条，它会成为你后面所有对比的基准。</div></div>';
+  } else {
+    html += '<div class="card flat"><table class="ptable"><thead><tr><th>日期</th><th>类型</th><th>总分</th>' +
+      "<th>资料</th><th>判断</th><th>言语</th><th>备注</th><th></th></tr></thead><tbody>" +
+      mocks.map(m => "<tr><td>" + m.date + "</td><td>" + m.type + '</td><td class="num"><b>' + (m.total || "-") +
+        "</b></td><td>" + (m.p1 || "-") + "</td><td>" + (m.p2 || "-") + "</td><td>" + (m.p3 || "-") +
+        '</td><td class="small">' + esc(m.note || "") + '</td><td><button class="link" data-act="delM" data-id="' + m.id + '">删除</button></td></tr>').join("") +
+      "</tbody></table></div>";
+  }
+  main.innerHTML = html;
+  updateNav("mock");
+}
+
+/* ============================================================
+   10. 视图：数据
+   ============================================================ */
+function renderData() {
+  const ov = overallStats();
+  const st = weekStats(currentWeek());
+  const wm = S.wrong.filter(x => !x.mastered).length;
+  const mins = totalMinutes();
+
+  let bars = "";
+  for (let w = 1; w <= TOTAL_WEEKS; w++) {
+    const s = weekStats(w);
+    const cur = w === currentWeek();
+    bars += '<div title="第 ' + w + " 周 " + Math.round(s.pct * 100) + '%" style="flex:1;display:flex;align-items:flex-end;height:56px">' +
+      '<div style="width:100%;height:' + Math.max(3, s.pct * 100) + "%;background:" + (cur ? "#2e75b6" : s.pct >= 0.999 ? "#60a5fa" : "#dbe4f0") +
+      ';border-radius:3px 3px 0 0"></div></div>';
+  }
+
+  main.innerHTML = '<div class="page-head"><div><h1>数据与备份</h1>' +
+    '<div class="sub">所有数据存在这台电脑的浏览器里（localStorage），不上传任何服务器。</div></div></div>' +
+    '<div class="grid g4" style="margin-bottom:16px">' +
+    '<div class="kpi"><div class="lab">总完成率</div><div class="val">' + Math.round(ov.pct * 100) + '<small>%</small></div></div>' +
+    '<div class="kpi"><div class="lab">已勾任务</div><div class="val">' + ov.done + '<small> / ' + ov.total + "</small></div></div>" +
+    '<div class="kpi"><div class="lab">连续打卡</div><div class="val">' + streak() + '<small> 天</small></div></div>' +
+    '<div class="kpi"><div class="lab">累计学习</div><div class="val">' + Math.round(mins / 60) + '<small> 小时</small></div></div>' +
+    "</div>" +
+    '<div class="card"><div class="card-h"><h2>每周完成度</h2><span class="right">深蓝＝本周</span></div>' +
+    '<div style="display:flex;gap:2px;align-items:flex-end">' + bars + "</div>" +
+    '<div class="muted small" style="display:flex;justify-content:space-between;margin-top:6px"><span>第 1 周</span><span>第 51 周</span></div></div>' +
+    '<div class="card"><div class="card-h"><h2>本周概况</h2></div>' +
+    '<p class="small muted" style="margin:0">第 ' + currentWeek() + " 周：" + st.done + " / " + st.total + " 项完成；" +
+    "错题 " + S.wrong.length + " 道（未掌握 " + wm + " 道）；模考 " + S.mocks.length + " 次。</p></div>" +
+    '<div class="card"><div class="card-h"><h2>备份与恢复</h2></div>' +
+    '<p class="small muted" style="margin:0 0 10px">换电脑、清缓存、换浏览器之前，先导出一次 JSON；恢复时选择该文件即可覆盖当前数据。</p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    '<button class="btn p" data-act="exportJSON">导出全部数据（JSON）</button>' +
+    '<button class="btn" data-act="exportCSV">导出错题（CSV，Excel 可开）</button>' +
+    '<label class="btn" style="cursor:pointer">导入 JSON<input type="file" id="importFile" accept=".json" style="display:none"></label>' +
+    '<button class="btn danger" data-act="reset">清空所有数据</button></div></div>' +
+    '<div class="card"><div class="card-h"><h2>使用说明</h2></div><ul class="small" style="margin:0;padding-left:20px;line-height:1.9">' +
+    "<li>最小单位是「周」：每周三个里程碑，完成就打勾，不排到天。</li>" +
+    "<li>里程碑、错题、模考、复盘都会立刻保存，关掉页面再打开还在。</li>" +
+    "<li>错题点「记入错题」会自动带上题目，你只需要补一句正确思路。</li>" +
+    "<li>建议用 Chrome 打开；如果用 Safari 打开后提示无法保存，请用同目录下的「启动.command」。</li></ul></div>";
+  updateNav("data");
+}
+
+/* ============================================================
+   11. 导航与全局更新
+   ============================================================ */
+function updateNav(page, arg) {
+  $$(".nav a").forEach(a => a.classList.toggle("on", a.dataset.nav === page));
+  $("#wrongCount").textContent = S.wrong.filter(x => !x.mastered).length;
+  const d = daysToExam();
+  $("#countdown").innerHTML = d >= 0
+    ? "距笔试<b>" + d + "</b>天<br><span style='color:#7f93b0'>2027-12-05（预计）</span>"
+    : "笔试已结束<br><span style='color:#7f93b0'>准备面试</span>";
+  if (!timerRunning) $("#timerTxt").textContent = hhmm(S.time[todayISO()] || 0);
+}
+function hhmm(sec) { const m = Math.floor(sec / 60); return pad2(Math.floor(m / 60)) + ":" + pad2(m % 60); }
+
+function updateWeekStats(w) {
+  const st = weekStats(w);
+  const R = 52, C = 2 * Math.PI * R;
+  const ring = $("#ringFg");
+  if (ring) ring.style.strokeDasharray = (C * st.pct).toFixed(1) + " " + C.toFixed(1);
+  const pct = $("#pctTxt");
+  if (pct) pct.textContent = Math.round(st.pct * 100) + "%";
+}
+
+/* ============================================================
+   12. 路由
+   ============================================================ */
+function route() {
+  const h = (location.hash || "#/week").replace(/^#\/?/, "");
+  const parts = h.split("/").filter(Boolean);
+  const page = parts[0] || "week";
+  const arg = parts[1] ? parseInt(parts[1], 10) : null;
+  storageWarn();
+  if (page === "week") renderWeek(arg || currentWeek());
+  else if (page === "plan") renderPlan();
+  else if (page === "pack") renderPack(arg || currentWeek());
+  else if (page === "wrong") renderWrong();
+  else if (page === "mock") renderMock();
+  else if (page === "data") renderData();
+  else renderWeek(currentWeek());
+  const anchor = parts[2] ? document.getElementById(parts[2]) : null;
+  if (anchor) anchor.scrollIntoView({ behavior: "smooth", block: "start" });
+  else window.scrollTo(0, 0);
+}
+
+function storageWarn() {
+  if (storageOK) return;
+  if ($("#swn")) return;
+  const div = document.createElement("div");
+  div.id = "swn";
+  div.className = "warnbox";
+  div.style.margin = "0 0 14px";
+  div.innerHTML = "浏览器不允许本地保存（常见于用 Safari 直接双击打开）。请改用 Chrome，或双击同目录下的「启动.command」用本地服务打开，否则勾选和错题不会被记住。";
+  main.insertBefore(div, main.firstChild);
+}
+
+/* ============================================================
+   13. 事件
+   ============================================================ */
+document.addEventListener("change", e => {
+  const cb = e.target.closest("input[type=checkbox][data-task]");
+  if (cb) {
+    const id = cb.dataset.task;
+    S.tasks[id] = { done: cb.checked, at: todayISO() };
+    save();
+    const lab = cb.closest(".task");
+    if (lab) lab.classList.toggle("done", cb.checked);
+    const w = parseInt((id.match(/^w(\d+)-/) || [])[1], 10);
+    if (w) updateWeekStats(w);
+    updateNav("week");
+    return;
+  }
+  const f = e.target.closest("select, input");
+  if (f && f.id === "fSubj") { wFilter.subj = f.value; renderWrong(); }
+  if (f && f.id === "fReason") { wFilter.reason = f.value; renderWrong(); }
+});
+
+document.addEventListener("input", e => {
+  if (e.target.id === "fQ") {
+    wFilter.q = e.target.value;
+    clearTimeout(window._fq);
+    window._fq = setTimeout(() => {
+      renderWrong();
+      const el = $("#fQ"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    }, 260);
+  }
+});
+
+document.addEventListener("submit", e => {
+  const form = e.target.closest("form[data-form]");
+  if (!form) return;
+  e.preventDefault();
+  const kind = form.dataset.form;
+  const data = Object.fromEntries(new FormData(form).entries());
+
+  if (kind === "wrong") {
+    S.wrong.push({
+      id: uid(), date: todayISO(), subject: data.subject || "xc", module: data.module || "",
+      source: data.source || "", reason: data.reason || "知识盲区",
+      note: data.note || "", mastered: false
+    });
+    save(); toast("已加入错题本"); renderWrong(); updateNav("wrong");
+  } else if (kind === "mock") {
+    if (!data.total) { toast("先填总分", true); return; }
+    S.mocks.push({
+      id: uid(), date: data.date || todayISO(), type: data.type || "行测",
+      total: parseFloat(data.total), p1: data.p1 || "", p2: data.p2 || "", p3: data.p3 || "",
+      note: data.note || ""
+    });
+    save(); toast("模考已记录"); renderMock();
+  } else if (kind === "review") {
+    const w = form.dataset.week;
+    S.reviews[w] = {
+      rate: data.rate || "", good: data.good || "", bad: data.bad || "",
+      next: data.next || "", status: data.status || "正常推进"
+    };
+    save(); toast("复盘已保存");
+  }
+});
+
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const act = el.dataset.act;
+
+  if (act === "rev") {
+    const box = document.getElementById(el.dataset.target);
+    if (box) {
+      box.classList.toggle("open");
+      el.textContent = box.classList.contains("open") ? "收起答案" : "看答案";
+    }
+  } else if (act === "q2w") {
+    const q = el.dataset.q;
+    S.wrong.push({
+      id: uid(), date: todayISO(), subject: el.dataset.subj || "zf",
+      module: el.dataset.mod || "学习包", source: "学习包·第 " + currentWeek() + " 周",
+      reason: "知识盲区", note: q + "\n（待补：正确思路）", mastered: false
+    });
+    save(); toast("已加入错题本，记得补一句正确思路");
+    updateNav("wrong");
+  } else if (act === "editW") {
+    editingId = editingId === el.dataset.id ? null : el.dataset.id;
+    renderWrong();
+  } else if (act === "saveW") {
+    const id = el.dataset.id;
+    const ta = document.getElementById("ed-" + id);
+    const item = S.wrong.find(x => x.id === id);
+    if (item && ta) { item.note = ta.value; save(); }
+    editingId = null; renderWrong(); toast("已保存");
+  } else if (act === "masterW") {
+    const item = S.wrong.find(x => x.id === el.dataset.id);
+    if (item) { item.mastered = !item.mastered; save(); renderWrong(); updateNav("wrong"); }
+  } else if (act === "delW") {
+    if (!confirm("删除这道错题？")) return;
+    S.wrong = S.wrong.filter(x => x.id !== el.dataset.id);
+    save(); renderWrong(); updateNav("wrong");
+  } else if (act === "delM") {
+    if (!confirm("删除这条模考记录？")) return;
+    S.mocks = S.mocks.filter(x => x.id !== el.dataset.id);
+    save(); renderMock();
+  } else if (act === "print") {
+    window.print();
+  } else if (act === "go") {
+    location.hash = "#/week/" + el.dataset.w;
+  } else if (act === "exportJSON") {
+    download("备考数据-" + todayISO() + ".json", JSON.stringify(S, null, 2), "application/json");
+    toast("已导出 JSON");
+  } else if (act === "exportCSV") {
+    const head = ["日期", "科目", "模块", "来源", "错因", "正确思路", "已掌握"];
+    const rows = S.wrong.map(x => [x.date, (SUBJ[x.subject] || {}).name || x.subject, x.module, x.source, x.reason, x.note, x.mastered ? "是" : "否"]);
+    const csv = "\uFEFF" + [head].concat(rows).map(r => r.map(v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"').join(",")).join("\r\n");
+    download("错题本-" + todayISO() + ".csv", csv, "text/csv");
+    toast("已导出 CSV");
+  } else if (act === "reset") {
+    if (!confirm("确定清空所有数据？建议先导出备份。")) return;
+    if (!confirm("再确认一次：清空后无法恢复。")) return;
+    S = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    save(); toast("已清空"); route();
+  }
+});
+
+document.addEventListener("change", e => {
+  if (e.target.id !== "importFile") return;
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const fr = new FileReader();
+  fr.onload = () => {
+    try {
+      const o = JSON.parse(fr.result);
+      if (!o || typeof o !== "object" || !("tasks" in o)) throw new Error("bad");
+      S = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), o);
+      save(); toast("导入成功"); route();
+    } catch (err) { toast("文件格式不对", true); }
+  };
+  fr.readAsText(f);
+});
+
+function download(name, text, mime) {
+  const blob = new Blob([text], { type: mime + ";charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1200);
+}
+
+/* ============================================================
+   14. 计时器
+   ============================================================ */
+let timerRunning = false, timerSec = 0, timerInt = null;
+function timerTick() {
+  timerSec++;
+  $("#timerTxt").textContent = hhmm(timerSec);
+  if (timerSec % 20 === 0) { S.time[todayISO()] = timerSec; save(); }
+}
+$("#timerBtn").addEventListener("click", () => {
+  const btn = $("#timerBtn");
+  if (!timerRunning) {
+    timerSec = S.time[todayISO()] || 0;
+    timerRunning = true;
+    timerInt = setInterval(timerTick, 1000);
+    btn.textContent = "暂停"; btn.classList.add("pause");
+    $("#timerSub").textContent = "计时中…";
+  } else {
+    timerRunning = false;
+    clearInterval(timerInt);
+    S.time[todayISO()] = timerSec; save();
+    btn.textContent = "继续"; btn.classList.remove("pause");
+    $("#timerSub").textContent = "今日累计";
+  }
+});
+window.addEventListener("beforeunload", () => {
+  if (timerRunning) { S.time[todayISO()] = timerSec; save(); }
+});
+
+/* ============================================================
+   15. 启动
+   ============================================================ */
+function pruneTasks() {
+  const valid = new Set();
+  for (let w = 1; w <= TOTAL_WEEKS; w++) unitsOf(w).forEach(u => valid.add(u.id));
+  let changed = false;
+  Object.keys(S.tasks).forEach(k => { if (!valid.has(k)) { delete S.tasks[k]; changed = true; } });
+  if (changed) save();
+}
+
+window.addEventListener("hashchange", route);
+pruneTasks();
+updateNav("week");
+route();
