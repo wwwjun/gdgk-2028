@@ -52,7 +52,7 @@ function subjTag(s) {
 /* ============================================================
    2. 状态
    ============================================================ */
-const DEFAULT_STATE = { v: 1, tasks: {}, time: {}, wrong: [], mocks: [], reviews: {} };
+const DEFAULT_STATE = { v: 1, tasks: {}, time: {}, wrong: [], mocks: [], reviews: {}, prac: {} };
 let S = loadState();
 let storageOK = true;
 
@@ -395,7 +395,9 @@ function renderPack(w) {
   }
 
   secs.forEach(function (s) {
-    html += '<div class="card prose" id="' + s.id + '"><div class="card-h"><h2>' + s.title + "</h2></div>";
+    const cm = masteryOf(s.id);
+    html += '<div class="card prose" id="' + s.id + '"><div class="card-h"><h2>' + s.title + "</h2>" +
+      '<span class="tag"><span class="dot ' + cm.level + '"></span>' + cm.label + "</span></div>";
     s.blocks.forEach(function (b) {
       if (b.t === "quiz") return;
       html += blockHTML(b);
@@ -419,7 +421,7 @@ function quizItemHTML(q, n, prefix) {
   prefix = prefix || "prac";
   const id = prefix + "-" + n;
   const it = q.it;
-  return '<div class="quiz" id="' + id + '"><div class="q"><b>' + n + ".</b>　" + it.q + "</div>" +
+  return '<div class="quiz" id="' + id + '" data-card="' + esc(q.card || "") + '"><div class="q"><b>' + n + ".</b>　" + it.q + "</div>" +
     '<div class="opts">' + it.opts.map(function (o) { return '<div class="opt">' + o + "</div>"; }).join("") + "</div>" +
     '<div class="bar"><button class="btn sm" data-act="rev" data-target="' + id + '">看答案</button>' +
     '<button class="link" data-act="q2w" data-subj="' + q.subj + '" data-mod="' + esc(q.mod) +
@@ -664,7 +666,7 @@ function updateWeekStats(w) {
 /* ============================================================
    11.5 视图：知识库（卡片索引 + 题库）
    ============================================================ */
-let libState = { tab: "cards", qsubj: "all", random: null, card: null, q: "", cq: "" };
+let libState = { tab: "cards", qsubj: "all", random: null, card: null, q: "", cq: "", clevel: "all", weakOnly: false };
 
 function allQuestions() {
   const out = [];
@@ -709,12 +711,19 @@ function renderLib(tab, cardId) {
     '<a href="#/lib/quiz" class="' + (libState.tab === "quiz" ? "on" : "") + '">题库 ' + qs.length + "</a></div>";
 
   if (libState.tab === "cards") {
+    const mc = masteryCounts();
+    const lv = [["all", "全部", cards.length], ["red", "薄弱", mc.red], ["yellow", "待巩固", mc.yellow], ["green", "已掌握", mc.green], ["gray", "未练", mc.gray]];
     html += '<div class="card"><div class="card-h"><h2>知识点索引</h2><span class="tag">点「打开」看讲解，点「练题」只做这个点</span></div>' +
+      '<div class="mchips">' + lv.map(function (x) {
+        return '<button class="chip mchip' + (libState.clevel === x[0] ? " on" : "") + '" data-act="clevel" data-lv="' + x[0] + '">' +
+          (x[0] !== "all" ? '<span class="dot ' + x[0] + '"></span>' : "") + x[1] + " " + x[2] + "</button>";
+      }).join("") + "</div>" +
       '<input id="csearch" class="libsearch" placeholder="搜知识点，如 处罚、片段阅读、大作文" value="' + esc(libState.cq || "") + '">';
     const kw = (libState.cq || "").toLowerCase();
     groups.forEach(function (g) {
       const list = cards.filter(function (id) {
         if ((CARDS[id].subj || "xc") !== g[0]) return false;
+        if (libState.clevel !== "all" && masteryOf(id).level !== libState.clevel) return false;
         if (!kw) return true;
         return (CARDS[id].title + " " + (CARDS[id].nav || "")).toLowerCase().indexOf(kw) >= 0;
       });
@@ -726,8 +735,10 @@ function renderLib(tab, cardId) {
         const first = ws[0];
         const range = ws.length ? (ws.length > 1 ? "第 " + ws[0] + "—" + ws[ws.length - 1] + " 周" : "第 " + ws[0] + " 周") : "";
         const nq = qs.filter(function (x) { return x.card === id; }).length;
-        html += '<div class="librow"><div style="min-width:0"><div class="t">' + c.title + "</div>" +
-          '<div class="m">' + range + (ws.length ? "　·　" + ws.length + " 周用到" : "") + (nq ? "　·　" + nq + " 道题" : "") + "</div></div>" +
+        const m = masteryOf(id);
+        html += '<div class="librow"><div style="min-width:0"><div class="t"><span class="dot ' + m.level + '"></span>' + c.title + "</div>" +
+          '<div class="m">' + m.label + (m.wrong ? "（错 " + m.wrong + "）" : "") + (m.tries ? "（练 " + m.tries + "）" : "") +
+          "　·　" + range + (nq ? "　·　" + nq + " 道题" : "") + "</div></div>" +
           '<span class="go">' +
           '<a class="btn sm" href="#/lib/quiz/' + id + '">练题 ' + nq + "</a> " +
           (first ? '<a class="btn sm" href="#/pack/' + first + "/" + id + '">打开</a>' : "") +
@@ -742,6 +753,9 @@ function renderLib(tab, cardId) {
     } else {
       if (libState.card) shown = shown.filter(function (x) { return x.card === libState.card; });
       if (libState.qsubj !== "all") shown = shown.filter(function (x) { return x.subj === libState.qsubj; });
+      if (libState.weakOnly) {
+        shown = shown.filter(function (x) { const l = masteryOf(x.card).level; return l === "red" || l === "yellow"; });
+      }
       if (libState.q) {
         const kw = libState.q.toLowerCase();
         shown = shown.filter(function (x) {
@@ -752,7 +766,8 @@ function renderLib(tab, cardId) {
 
     html += '<div class="card"><div class="card-h"><h2>题库</h2>' +
       '<span class="tag">' + shown.length + " 题</span>" +
-      '<span class="right"><button class="btn sm" data-act="librand">随机 10 题</button></span></div>' +
+      '<span class="right"><button class="btn sm' + (libState.weakOnly ? " p" : "") + '" data-act="libweak">只练未掌握</button> ' +
+      '<button class="btn sm" data-act="librand">随机 10 题</button></span></div>' +
       (libState.card ? '<div class="good" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">当前知识点：<b>' +
         esc(kpTitle(libState.card)) + '</b><button class="link" data-act="libcard" data-card="">清除</button></div>' : "") +
       '<input id="qsearch" class="libsearch" placeholder="搜题目关键词，如 听证、比例、概括" value="' + esc(libState.q) + '">' +
@@ -806,6 +821,22 @@ function guessKp(text) {
   if (best) return best;
   if (pool.length === 1) return pool[0];
   return null;
+}
+
+function masteryOf(id) {
+  const wrongs = (S.wrong || []).filter(function (x) { return x.card === id; });
+  const active = wrongs.filter(function (x) { return !x.mastered; }).length;
+  const tries = ((S.prac || {})[id] || {}).tries || 0;
+  if (active >= 3) return { level: "red", label: "薄弱", wrong: active, tries: tries };
+  if (active >= 1) return { level: "yellow", label: "待巩固", wrong: active, tries: tries };
+  if (tries > 0 || wrongs.length > 0) return { level: "green", label: "已掌握", wrong: 0, tries: tries };
+  return { level: "gray", label: "未练", wrong: 0, tries: tries };
+}
+
+function masteryCounts() {
+  const out = { red: 0, yellow: 0, green: 0, gray: 0 };
+  Object.keys(CARDS).forEach(function (id) { out[masteryOf(id).level]++; });
+  return out;
 }
 
 function migrateWrong() {
@@ -952,9 +983,16 @@ document.addEventListener("click", e => {
 
   if (act === "rev") {
     const box = document.getElementById(el.dataset.target);
-    if (box) {
-      box.classList.toggle("open");
-      el.textContent = box.classList.contains("open") ? "收起答案" : "看答案";
+    if (!box) return;
+    const willOpen = !box.classList.contains("open");
+    box.classList.toggle("open");
+    el.textContent = willOpen ? "收起答案" : "看答案";
+    if (willOpen && box.dataset.card) {
+      const id = box.dataset.card;
+      S.prac[id] = S.prac[id] || { tries: 0 };
+      S.prac[id].tries = (S.prac[id].tries || 0) + 1;
+      S.prac[id].last = todayISO();
+      save();
     }
   } else if (act === "q2w") {
     const q = el.dataset.q;
@@ -995,6 +1033,10 @@ document.addEventListener("click", e => {
     save(); renderMock();
   } else if (act === "fkp") {
     wFilter.kp = el.dataset.kp; renderWrong();
+  } else if (act === "clevel") {
+    libState.clevel = el.dataset.lv; renderLib("cards");
+  } else if (act === "libweak") {
+    libState.weakOnly = !libState.weakOnly; libState.random = null; renderLib("quiz");
   } else if (act === "libcard") {
     libState.card = el.dataset.card || null;
     if (location.hash.indexOf("#/lib") === 0) renderLib("quiz");

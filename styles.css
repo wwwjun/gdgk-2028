@@ -305,3 +305,14 @@ table.tb td.num{font-variant-numeric:tabular-nums}
 }
 .libsearch:focus{outline:none;border-color:#9cc0ea;box-shadow:0 0 0 3px #e8f1fb}
 .librow .go{display:flex;gap:6px;align-items:center}
+
+/* 知识点掌握度 */
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.dot.red{background:#d9534f}
+.dot.yellow{background:#e0a800}
+.dot.green{background:#3f9d6b}
+.dot.gray{background:#c3ccd8}
+.mchips{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px}
+.mchip{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:12px}
+.mchip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.mchip.on .dot{background:#fff}
