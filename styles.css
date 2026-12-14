@@ -316,3 +316,11 @@ table.tb td.num{font-variant-numeric:tabular-nums}
 .mchip{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:12px}
 .mchip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
 .mchip.on .dot{background:#fff}
+
+/* 做题标记 */
+.quiz .markbar{display:none;margin-top:9px;gap:8px;align-items:center;flex-wrap:wrap}
+.quiz.open .markbar{display:flex}
+.quiz .markbar .btn.ok{border-color:#bfe3cf;color:#22693f;background:#effaf3}
+.quiz .markbar .btn.bad{border-color:#f0cfcb;color:#a3261b;background:#fdf1ef}
+.quiz .markbar button[disabled]{opacity:.5;cursor:default}
+.quiz .markbar .marked{font-size:12px}

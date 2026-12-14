@@ -421,13 +421,17 @@ function quizItemHTML(q, n, prefix) {
   prefix = prefix || "prac";
   const id = prefix + "-" + n;
   const it = q.it;
-  return '<div class="quiz" id="' + id + '" data-card="' + esc(q.card || "") + '"><div class="q"><b>' + n + ".</b>　" + it.q + "</div>" +
+  return '<div class="quiz" id="' + id + '" data-card="' + esc(q.card || "") + '" data-q="' + esc(it.q) + '">' +
+    '<div class="q"><b>' + n + ".</b>　" + it.q + "</div>" +
     '<div class="opts">' + it.opts.map(function (o) { return '<div class="opt">' + o + "</div>"; }).join("") + "</div>" +
     '<div class="bar"><button class="btn sm" data-act="rev" data-target="' + id + '">看答案</button>' +
     '<button class="link" data-act="q2w" data-subj="' + q.subj + '" data-mod="' + esc(q.mod) +
     '" data-card="' + esc(q.card || "") + '" data-kp="' + esc(q.kp || "") +
     '" data-q="' + esc(it.q + " 【" + it.opts.join(" ") + "】") + '">记入错题</button></div>' +
-    '<div class="ans"><b>答案：' + it.a + "</b><br>" + it.sol + "</div></div>";
+    '<div class="ans"><b>答案：' + it.a + "</b><br>" + it.sol +
+    '<div class="markbar"><button class="btn sm ok" data-act="mark" data-ok="1">✓ 做对了</button>' +
+    '<button class="btn sm bad" data-act="mark" data-ok="0">✗ 做错了</button>' +
+    '<span class="marked small muted"></span></div></div></div>';
 }
 
 /* ============================================================
@@ -623,8 +627,14 @@ function renderData() {
     '<div style="display:flex;gap:2px;align-items:flex-end">' + bars + "</div>" +
     '<div class="muted small" style="display:flex;justify-content:space-between;margin-top:6px"><span>第 1 周</span><span>第 51 周</span></div></div>' +
     '<div class="card"><div class="card-h"><h2>本周概况</h2></div>' +
-    '<p class="small muted" style="margin:0">第 ' + currentWeek() + " 周：" + st.done + " / " + st.total + " 项完成；" +
-    "错题 " + S.wrong.length + " 道（未掌握 " + wm + " 道）；模考 " + S.mocks.length + " 次。</p></div>" +
+    (function () {
+      let ok = 0, bad = 0;
+      Object.keys(S.prac || {}).forEach(function (id) { ok += S.prac[id].ok || 0; bad += S.prac[id].bad || 0; });
+      const tot = ok + bad;
+      return '<p class="small muted" style="margin:0">第 ' + currentWeek() + " 周：" + st.done + " / " + st.total + " 项完成；" +
+        "错题 " + S.wrong.length + " 道（未掌握 " + wm + " 道）；模考 " + S.mocks.length + " 次；" +
+        "练题 " + tot + " 题次" + (tot ? "（正确率 " + Math.round(ok / tot * 100) + "%）" : "") + "。</p>";
+    })() + "</div>" +
     '<div class="card"><div class="card-h"><h2>备份与恢复</h2></div>' +
     '<p class="small muted" style="margin:0 0 10px">换电脑、清缓存、换浏览器之前，先导出一次 JSON；恢复时选择该文件即可覆盖当前数据。</p>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
@@ -737,7 +747,8 @@ function renderLib(tab, cardId) {
         const nq = qs.filter(function (x) { return x.card === id; }).length;
         const m = masteryOf(id);
         html += '<div class="librow"><div style="min-width:0"><div class="t"><span class="dot ' + m.level + '"></span>' + c.title + "</div>" +
-          '<div class="m">' + m.label + (m.wrong ? "（错 " + m.wrong + "）" : "") + (m.tries ? "（练 " + m.tries + "）" : "") +
+          '<div class="m">' + m.label + (m.wrong ? "（错 " + m.wrong + "）" : "") +
+          (m.tries ? "（练 " + m.tries + (m.acc != null ? " · 正确率 " + Math.round(m.acc * 100) + "%" : " · 未标记对错") + "）" : "") +
           "　·　" + range + (nq ? "　·　" + nq + " 道题" : "") + "</div></div>" +
           '<span class="go">' +
           '<a class="btn sm" href="#/lib/quiz/' + id + '">练题 ' + nq + "</a> " +
@@ -824,13 +835,23 @@ function guessKp(text) {
 }
 
 function masteryOf(id) {
-  const wrongs = (S.wrong || []).filter(function (x) { return x.card === id; });
-  const active = wrongs.filter(function (x) { return !x.mastered; }).length;
-  const tries = ((S.prac || {})[id] || {}).tries || 0;
-  if (active >= 3) return { level: "red", label: "薄弱", wrong: active, tries: tries };
-  if (active >= 1) return { level: "yellow", label: "待巩固", wrong: active, tries: tries };
-  if (tries > 0 || wrongs.length > 0) return { level: "green", label: "已掌握", wrong: 0, tries: tries };
-  return { level: "gray", label: "未练", wrong: 0, tries: tries };
+  const p = (S.prac || {})[id] || {};
+  const ok = p.ok || 0, bad = p.bad || 0;
+  const marked = ok + bad;
+  const tries = marked || p.tries || 0;
+  const acc = marked ? ok / marked : null;
+  const open = (S.wrong || []).filter(function (x) { return x.card === id && !x.mastered; }).length;
+
+  if (open >= 2 || (marked >= 3 && acc < 0.5)) {
+    return { level: "red", label: "薄弱", wrong: open, tries: tries, acc: acc };
+  }
+  if (open === 1 || (marked > 0 && acc < 0.75) || (marked > 0 && marked < 3) || (marked === 0 && tries > 0)) {
+    return { level: "yellow", label: "待巩固", wrong: open, tries: tries, acc: acc };
+  }
+  if (marked >= 3 && acc >= 0.75) {
+    return { level: "green", label: "已掌握", wrong: 0, tries: tries, acc: acc };
+  }
+  return { level: "gray", label: "未练", wrong: open, tries: tries, acc: acc };
 }
 
 function masteryCounts() {
@@ -1033,6 +1054,39 @@ document.addEventListener("click", e => {
     save(); renderMock();
   } else if (act === "fkp") {
     wFilter.kp = el.dataset.kp; renderWrong();
+  } else if (act === "mark") {
+    const box = el.closest(".quiz");
+    if (!box) return;
+    const card = box.dataset.card || "";
+    const ok = el.dataset.ok === "1";
+    if (card) {
+      S.prac[card] = S.prac[card] || { tries: 0, ok: 0, bad: 0 };
+      S.prac[card].ok = (S.prac[card].ok || 0) + (ok ? 1 : 0);
+      S.prac[card].bad = (S.prac[card].bad || 0) + (ok ? 0 : 1);
+      S.prac[card].tries = (S.prac[card].ok || 0) + (S.prac[card].bad || 0);
+      S.prac[card].last = todayISO();
+    }
+    if (!ok) {
+      const qt = box.dataset.q || "";
+      const exists = (S.wrong || []).some(function (x) {
+        return (x.q || x.note || "").indexOf(qt.slice(0, 20)) === 0;
+      });
+      if (!exists && qt) {
+        S.wrong.push({
+          id: uid(), date: todayISO(), subject: (CARDS[card] && CARDS[card].subj) || "xc",
+          module: "", source: "题库练习", reason: "知识盲区",
+          note: qt + "\n（待补：正确思路）", mastered: false,
+          card: card, kp: card ? kpTitle(card) : "", q: qt
+        });
+      }
+    }
+    save();
+    box.dataset.marked = ok ? "ok" : "bad";
+    $$(".markbar button", box).forEach(function (b) { b.disabled = true; });
+    const lab = box.querySelector(".marked");
+    if (lab) lab.textContent = ok ? "已记为：做对" : "已记为：做错，已入错题本";
+    toast(ok ? "记了一次做对" : "已记做错，并加入错题本");
+    updateNav("wrong");
   } else if (act === "clevel") {
     libState.clevel = el.dataset.lv; renderLib("cards");
   } else if (act === "libweak") {
