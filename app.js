@@ -870,7 +870,7 @@ function route() {
   else if (page === "wrong") renderWrong();
   else if (page === "mock") renderMock();
   else if (page === "data") renderData();
-  else if (page === "lib") renderLib(parts[1] || "cards", parts[2]);
+  else if (page === "lib") renderLib(parts[1] || "cards", parts[2] || null);
   else renderWeek(currentWeek());
   const anchor = parts[2] ? document.getElementById(parts[2]) : null;
   if (anchor) anchor.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1036,7 +1036,7 @@ document.addEventListener("click", e => {
   } else if (act === "clevel") {
     libState.clevel = el.dataset.lv; renderLib("cards");
   } else if (act === "libweak") {
-    libState.weakOnly = !libState.weakOnly; libState.random = null; renderLib("quiz");
+    libState.weakOnly = !libState.weakOnly; libState.random = null; libState.card = null; renderLib("quiz");
   } else if (act === "libcard") {
     libState.card = el.dataset.card || null;
     if (location.hash.indexOf("#/lib") === 0) renderLib("quiz");
