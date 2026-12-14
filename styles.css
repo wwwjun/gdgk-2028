@@ -324,3 +324,15 @@ table.tb td.num{font-variant-numeric:tabular-nums}
 .quiz .markbar .btn.bad{border-color:#f0cfcb;color:#a3261b;background:#fdf1ef}
 .quiz .markbar button[disabled]{opacity:.5;cursor:default}
 .quiz .markbar .marked{font-size:12px}
+
+/* 打印题库 */
+.pq{margin:9px 0;padding-bottom:8px;border-bottom:1px dashed #e8edf5;break-inside:avoid;page-break-inside:avoid}
+.pq:last-child{border-bottom:0}
+.pqt{font-size:13.5px;line-height:1.6}
+.popt{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:3px;font-size:13px;color:#374151}
+.pa{font-size:12.5px;line-height:1.6;margin:3px 0;break-inside:avoid}
+@media print{
+  .pq,.pa{break-inside:avoid}
+  .card{border:0;padding:0;margin:0 0 10px}
+  .card-h h2{font-size:14px;margin:12px 0 6px}
+}

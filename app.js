@@ -640,6 +640,8 @@ function renderData() {
     '<div class="card"><div class="card-h"><h2>备份与恢复</h2></div>' +
     '<p class="small muted" style="margin:0 0 10px">换电脑、清缓存、换浏览器之前，先导出一次 JSON；恢复时选择该文件即可覆盖当前数据。</p>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    '<a class="btn" href="省考题库.xlsx" download>下载题库 Excel</a>' +
+    '<a class="btn" href="#/print">题库打印版（PDF）</a>' +
     '<button class="btn p" data-act="exportJSON">导出全部数据（JSON）</button>' +
     '<button class="btn" data-act="exportCSV">导出错题（CSV，Excel 可开）</button>' +
     '<label class="btn" style="cursor:pointer">导入 JSON<input type="file" id="importFile" accept=".json" style="display:none"></label>' +
@@ -899,14 +901,29 @@ function kpOf(text, explicit) {
 /* ============================================================
    11.6 视图：错题重练
    ============================================================ */
-function renderRetry() {
+let retryOrder = [];
+function shuffleList(a) {
+  const arr = a.slice();
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+
+function renderRetry(shuffle) {
   const active = (S.wrong || []).filter(function (x) { return !x.mastered; });
   const items = [];
   active.forEach(function (w) {
     const q = findQuestionByText(w.q || w.note);
     if (q) items.push({ w: w, q: q });
   });
-  const show = items.slice(0, 10);
+  if (shuffle || !retryOrder.length) retryOrder = shuffleList(items.map(function (o) { return o.w.id; }));
+  retryOrder = retryOrder.filter(function (id) { return items.some(function (o) { return o.w.id === id; }); });
+  items.forEach(function (o) { if (retryOrder.indexOf(o.w.id) < 0) retryOrder.push(o.w.id); });
+  const byId = {};
+  items.forEach(function (o) { byId[o.w.id] = o; });
+  const show = retryOrder.map(function (id) { return byId[id]; }).filter(Boolean).slice(0, 10);
   const noQ = active.length - items.length;
 
   let html = '<div class="page-head"><div><h1>错题重练</h1>' +
@@ -927,7 +944,7 @@ function renderRetry() {
     html += '<div class="card"><div class="empty">没有可重练的错题。去题库做题，做错的会自动进来。</div></div>';
   } else {
     html += '<div class="card"><div class="card-h"><h2>本轮题目</h2><span class="tag">' + show.length + ' 题</span>' +
-      '<span class="right">连对 3 次即移出</span></div>' +
+      '<span class="right"><button class="btn sm" data-act="retry-shuffle">换一批</button></span></div>' +
       show.map(function (o, i) {
         return '<div class="small muted" id="streak-' + o.w.id + '" style="margin:10px 0 2px">原错题：' +
           esc(o.w.kp || o.w.module || "未归类") + "　·　已连对 " + (o.w.streak || 0) + "/3</div>" +
@@ -936,6 +953,41 @@ function renderRetry() {
   }
   main.innerHTML = html;
   updateNav("retry");
+}
+
+/* ============================================================
+   11.7 视图：打印题库
+   ============================================================ */
+function renderPrint() {
+  const qs = allQuestions();
+  const groups = [["xc", "行测"], ["zf", "执法卷"], ["sl", "申论二"]];
+  let n = 0;
+  let html = '<div class="page-head"><div><h1>题库打印版</h1>' +
+    '<div class="sub">共 ' + qs.length + ' 题；点「打印 / 存为 PDF」用浏览器打印，答案在文末。</div></div>' +
+    '<div class="spacer"></div><button class="btn p" onclick="window.print()">打印 / 存为 PDF</button></div>';
+
+  let answers = [];
+  groups.forEach(function (g) {
+    const list = qs.filter(function (x) { return x.subj === g[0]; });
+    if (!list.length) return;
+    html += '<div class="card"><div class="card-h"><h2>' + g[1] + "（" + list.length + " 题）</h2></div>";
+    list.forEach(function (x) {
+      n++;
+      const opts = x.it.opts.map(function (o) { return "<span>" + esc(o) + "</span>"; }).join("");
+      html += '<div class="pq"><div class="pqt"><b>' + n + ".</b> " + esc(x.it.q) + "</div>" +
+        '<div class="popt">' + opts + "</div></div>";
+      answers.push({ n: n, a: x.it.a, sol: x.it.sol, kp: kpTitle(x.card) });
+    });
+    html += "</div>";
+  });
+
+  html += '<div class="card"><div class="card-h"><h2>答案与解析</h2><span class="tag">' + answers.length + " 题</span></div>";
+  answers.forEach(function (x) {
+    html += '<div class="pa"><b>' + x.n + ".</b> " + esc(x.a) + "　" + esc(x.sol) + "</div>";
+  });
+  html += "</div>";
+  main.innerHTML = html;
+  updateNav("print");
 }
 
 /* ============================================================
@@ -955,6 +1007,7 @@ function route() {
   else if (page === "data") renderData();
   else if (page === "lib") renderLib(parts[1] || "cards", parts[2] || null);
   else if (page === "retry") renderRetry();
+  else if (page === "print") renderPrint();
   else renderWeek(currentWeek());
   const anchor = parts[2] ? document.getElementById(parts[2]) : null;
   if (anchor) anchor.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1170,6 +1223,8 @@ document.addEventListener("click", e => {
     if (lab) lab.textContent = ok ? "已记为：做对" : "已记为：做错，已入错题本";
     toast(ok ? "记了一次做对" : "已记做错，并加入错题本");
     updateNav("wrong");
+  } else if (act === "retry-shuffle") {
+    renderRetry(true);
   } else if (act === "clevel") {
     libState.clevel = el.dataset.lv; renderLib("cards");
   } else if (act === "libweak") {
