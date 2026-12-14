@@ -961,7 +961,8 @@ document.addEventListener("click", e => {
     const cardId = kpOf(el.dataset.kp || el.dataset.mod || "", el.dataset.card);
     S.wrong.push({
       id: uid(), date: todayISO(), subject: el.dataset.subj || "zf",
-      module: el.dataset.mod || "学习包", source: "学习包·第 " + currentWeek() + " 周",
+      module: el.dataset.mod || "学习包",
+      source: "学习包·第 " + ((location.hash.match(/#\/pack\/(\d+)/) || [])[1] || currentWeek()) + " 周",
       reason: "知识盲区", note: q + "\n（待补：正确思路）", mastered: false,
       card: cardId || "", kp: cardId ? kpTitle(cardId) : ""
     });
