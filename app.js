@@ -372,7 +372,7 @@ function renderPack(w) {
     s.blocks.forEach(function (b) {
       if (b.t === "quiz") {
         (b.items || []).forEach(function (it) {
-          quiz.push({ it: it, subj: b.subj || s.subj || "xc", mod: b.mod || s.title });
+          quiz.push({ it: it, subj: b.subj || s.subj || "xc", mod: b.mod || s.title, card: s.id, kp: s.title });
         });
       }
     });
@@ -423,6 +423,7 @@ function quizItemHTML(q, n, prefix) {
     '<div class="opts">' + it.opts.map(function (o) { return '<div class="opt">' + o + "</div>"; }).join("") + "</div>" +
     '<div class="bar"><button class="btn sm" data-act="rev" data-target="' + id + '">看答案</button>' +
     '<button class="link" data-act="q2w" data-subj="' + q.subj + '" data-mod="' + esc(q.mod) +
+    '" data-card="' + esc(q.card || "") + '" data-kp="' + esc(q.kp || "") +
     '" data-q="' + esc(it.q + " 【" + it.opts.join(" ") + "】") + '">记入错题</button></div>' +
     '<div class="ans"><b>答案：' + it.a + "</b><br>" + it.sol + "</div></div>";
 }
@@ -430,61 +431,99 @@ function quizItemHTML(q, n, prefix) {
 /* ============================================================
    8. 视图：错题本
    ============================================================ */
-let wFilter = { subj: "all", reason: "all", q: "" };
+let wFilter = { subj: "all", reason: "all", q: "", kp: "all" };
 let editingId = null;
 
 function renderWrong() {
-  const list = S.wrong.slice().reverse().filter(x => {
+  const list = S.wrong.slice().reverse().filter(function (x) {
     if (wFilter.subj !== "all" && x.subject !== wFilter.subj) return false;
     if (wFilter.reason !== "all" && x.reason !== wFilter.reason) return false;
+    if (wFilter.kp !== "all" && (x.card || "") !== wFilter.kp) return false;
     if (wFilter.q) {
-      const s = (x.source + " " + x.note + " " + x.module).toLowerCase();
-      if (s.indexOf(wFilter.q.toLowerCase()) < 0) return false;
+      const t = (x.source + " " + x.note + " " + x.module + " " + (x.kp || "")).toLowerCase();
+      if (t.indexOf(wFilter.q.toLowerCase()) < 0) return false;
     }
     return true;
   });
-  const total = S.wrong.length, mastered = S.wrong.filter(x => x.mastered).length;
+  const total = S.wrong.length;
+  const mastered = S.wrong.filter(function (x) { return x.mastered; }).length;
+  const kpCount = {};
+  S.wrong.forEach(function (x) { if (x.card) kpCount[x.card] = (kpCount[x.card] || 0) + 1; });
+  const kpRank = Object.keys(kpCount).sort(function (a, b) { return kpCount[b] - kpCount[a]; });
 
   let html = '<div class="page-head"><div><h1>错题本</h1>' +
-    '<div class="sub">只记三样：来源、错因、正确思路。抄题干是浪费时间。</div></div><div class="spacer"></div>' +
-    '<span class="chip">共 ' + total + ' 道</span><span class="chip ok">已掌握 ' + mastered + " 道</span></div>";
+    '<div class="sub">每道题自动归到知识点；同一知识点错得多，就是下一步要补的地方。</div></div>' +
+    '<div class="spacer"></div><span class="chip">共 ' + total + ' 道</span>' +
+    '<span class="chip ok">已掌握 ' + mastered + " 道</span></div>";
 
-  html += '<div class="card"><div class="card-h"><h2>手动记一道</h2><span class="right">学习包里的「记入错题」会自动带过来</span></div>' +
+  if (kpRank.length) {
+    html += '<div class="card"><div class="card-h"><h2>按知识点看</h2><span class="tag">点一下只看这个知识点</span></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      kpRank.slice(0, 10).map(function (id) {
+        return '<button class="chip" data-act="fkp" data-kp="' + id + '" style="cursor:pointer;border-color:' +
+          (wFilter.kp === id ? "var(--blue)" : "var(--line)") + '">' + esc(kpTitle(id)) + "　" + kpCount[id] + "</button>";
+      }).join("") +
+      (wFilter.kp !== "all" ? '<button class="chip" data-act="fkp" data-kp="all" style="cursor:pointer">显示全部</button>' : "") +
+      "</div></div>";
+  }
+
+  html += '<div class="card"><div class="card-h"><h2>手动记一道</h2><span class="right">学习包里的「记入错题」会自动带知识点</span></div>' +
     '<form data-form="wrong"><div class="row3">' +
     '<div class="field"><label>科目</label><select name="subject">' +
-    Object.keys(SUBJ).filter(k => k !== "fp").map(k => "<option value=\"" + k + "\">" + SUBJ[k].name + "</option>").join("") +
-    "</select></div>" +
+    Object.keys(SUBJ).filter(function (k) { return k !== "fp"; }).map(function (k) {
+      return '<option value="' + k + '">' + SUBJ[k].name + "</option>";
+    }).join("") + "</select></div>" +
     '<div class="field"><label>模块</label><input name="module" placeholder="如 资料分析·比重"></div>' +
     '<div class="field"><label>来源</label><input name="source" placeholder="如 2026 广东行测 43 题"></div></div>' +
-    '<div class="row2"><div class="field"><label>错因</label><select name="reason">' +
-    ["知识盲区", "审题偏差", "方法不对", "速度不够", "心态波动"].map(x => "<option>" + x + "</option>").join("") +
-    '</select></div><div class="field"><label>正确思路（一句话：下次遇到怎么做）</label>' +
-    '<input name="note" placeholder="如 先看选项差距，差距大用截位直除"></div></div>' +
+    '<div class="row2"><div class="field"><label>知识点（不选则按模块自动归类）</label><select name="kpcard">' +
+    '<option value="">自动归类</option>' +
+    Object.keys(CARDS).map(function (id) {
+      return '<option value="' + id + '">' + esc(CARDS[id].title) + "</option>";
+    }).join("") + "</select></div>" +
+    '<div class="field"><label>错因</label><select name="reason">' +
+    ["知识盲区", "审题偏差", "方法不对", "速度不够", "心态波动"].map(function (x) { return "<option>" + x + "</option>"; }).join("") +
+    "</select></div></div>" +
+    '<div class="field"><label>正确思路（一句话：下次遇到怎么做）</label>' +
+    '<input name="note" placeholder="如 先看选项差距，差距大用截位直除"></div>' +
     '<button class="btn p" type="submit">加入错题本</button></form></div>';
 
   html += '<div class="card"><div class="card-h"><h2>全部错题</h2><span class="right">' + list.length + " 条</span></div>" +
     '<div class="row3" style="margin-bottom:6px">' +
     '<div class="field" style="margin:0"><label>科目</label><select id="fSubj">' +
-    '<option value="all">全部</option>' + Object.keys(SUBJ).filter(k => k !== "fp").map(k =>
-      '<option value="' + k + '"' + (wFilter.subj === k ? " selected" : "") + ">" + SUBJ[k].name + "</option>").join("") + "</select></div>" +
+    '<option value="all">全部</option>' + Object.keys(SUBJ).filter(function (k) { return k !== "fp"; }).map(function (k) {
+      return '<option value="' + k + '"' + (wFilter.subj === k ? " selected" : "") + ">" + SUBJ[k].name + "</option>";
+    }).join("") + "</select></div>" +
     '<div class="field" style="margin:0"><label>错因</label><select id="fReason">' +
-    '<option value="all">全部</option>' + ["知识盲区", "审题偏差", "方法不对", "速度不够", "心态波动"].map(x =>
-      '<option' + (wFilter.reason === x ? " selected" : "") + ">" + x + "</option>").join("") + "</select></div>" +
-    '<div class="field" style="margin:0"><label>搜索</label><input id="fQ" value="' + esc(wFilter.q) + '" placeholder="模块/来源/思路"></div></div>';
+    '<option value="all">全部</option>' + ["知识盲区", "审题偏差", "方法不对", "速度不够", "心态波动"].map(function (x) {
+      return '<option' + (wFilter.reason === x ? " selected" : "") + ">" + x + "</option>";
+    }).join("") + "</select></div>" +
+    '<div class="field" style="margin:0"><label>搜索</label><input id="fQ" value="' + esc(wFilter.q) + '" placeholder="知识点/模块/来源/思路"></div></div>' +
+    (wFilter.kp !== "all" ? '<div class="small" style="margin:-2px 0 8px">当前只看：<b>' + esc(kpTitle(wFilter.kp)) + "</b>　" +
+      '<button class="link" data-act="fkp" data-kp="all">清除</button></div>' : "");
 
-  if (!list.length) html += '<div class="empty">还没有错题。做题时点「记入错题」，或在上面手动添加。</div>';
-  else {
-    html += '<div class="wlist">' + list.map(x => {
+  if (!list.length) {
+    html += '<div class="empty">还没有错题。做题时点「记入错题」，会自动带上知识点。</div>';
+  } else {
+    html += '<div class="wlist">' + list.map(function (x) {
       const isEd = editingId === x.id;
+      const kp = x.card ? kpTitle(x.card) : (x.kp || "");
       return '<div class="witem"><div class="top">' + subjTag(x.subject) + "<span>" + esc(x.module) + "</span>" +
         "<span>·</span><span>" + esc(x.source) + "</span><span>·</span><span>" + x.date + "</span>" +
-        '<span class="pill">' + esc(x.reason) + "</span>" + (x.mastered ? '<span class="chip ok">已掌握</span>' : "") +
+        '<span class="pill">' + esc(x.reason) + "</span>" +
+        (kp ? '<span class="chip" style="background:#f0f5fb;color:#2f4c8a;border-color:#dbe6f3">' + esc(kp) + "</span>" : '<span class="pill">未归类</span>') +
+        (x.mastered ? '<span class="chip ok">已掌握</span>' : "") +
         '<span style="margin-left:auto"></span>' +
         '<button class="link" data-act="editW" data-id="' + x.id + '">' + (isEd ? "取消" : "编辑") + "</button>" +
         '<button class="link" data-act="masterW" data-id="' + x.id + '">' + (x.mastered ? "标记未掌握" : "标记已掌握") + "</button>" +
         '<button class="link" data-act="delW" data-id="' + x.id + '">删除</button></div>' +
         (isEd
           ? '<div class="field" style="margin-top:6px"><textarea id="ed-' + x.id + '">' + esc(x.note) + "</textarea>" +
+            '<select id="kpsel-' + x.id + '" class="libsearch" style="margin:6px 0 0">' +
+            '<option value=""' + (!x.card ? " selected" : "") + ">未归类</option>" +
+            Object.keys(CARDS).map(function (id) {
+              return '<option value="' + id + '"' + (x.card === id ? " selected" : "") + ">" + esc(CARDS[id].title) + "</option>";
+            }).join("") + "</select>" +
+            
             '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn p sm" data-act="saveW" data-id="' + x.id + '">保存</button>' +
             '<button class="btn sm" data-act="editW" data-id="' + x.id + '">取消</button></div></div>'
           : '<div class="note">' + (x.note ? esc(x.note) : '<span class="muted">（还没写正确思路）</span>') + "</div>") +
@@ -625,7 +664,7 @@ function updateWeekStats(w) {
 /* ============================================================
    11.5 视图：知识库（卡片索引 + 题库）
    ============================================================ */
-let libState = { tab: "cards", qsubj: "all", random: null };
+let libState = { tab: "cards", qsubj: "all", random: null, card: null, q: "", cq: "" };
 
 function allQuestions() {
   const out = [];
@@ -654,25 +693,31 @@ function cardWeeks() {
   return map;
 }
 
-function renderLib(tab) {
-  if (tab === "quiz") libState.tab = "quiz";
-  if (tab === "cards") libState.tab = "cards";
+function renderLib(tab, cardId) {
+  if (tab === "quiz" || tab === "cards") libState.tab = tab;
+  if (cardId !== undefined) libState.card = cardId || null;
   const qs = allQuestions();
   const weeks = cardWeeks();
   const cards = Object.keys(CARDS);
   const groups = [["xc", "行测"], ["zf", "执法卷"], ["sl", "申论二"]];
 
   let html = '<div class="page-head"><div><h1>知识库</h1>' +
-    '<div class="sub">' + cards.length + " 张知识卡、" + qs.length + " 道题，按主题整理；周学习包里的内容就是从这些卡组装的。</div></div></div>";
+    '<div class="sub">' + cards.length + " 张知识卡、" + qs.length + " 道题；按知识点找题、按题回知识点，都在这一页。</div></div></div>";
 
   html += '<div class="section-nav">' +
     '<a href="#/lib" class="' + (libState.tab === "cards" ? "on" : "") + '">知识点 ' + cards.length + "</a>" +
     '<a href="#/lib/quiz" class="' + (libState.tab === "quiz" ? "on" : "") + '">题库 ' + qs.length + "</a></div>";
 
   if (libState.tab === "cards") {
-    html += '<div class="card"><div class="card-h"><h2>知识点索引</h2><span class="tag">点开跳到对应周</span></div>';
+    html += '<div class="card"><div class="card-h"><h2>知识点索引</h2><span class="tag">点「打开」看讲解，点「练题」只做这个点</span></div>' +
+      '<input id="csearch" class="libsearch" placeholder="搜知识点，如 处罚、片段阅读、大作文" value="' + esc(libState.cq || "") + '">';
+    const kw = (libState.cq || "").toLowerCase();
     groups.forEach(function (g) {
-      const list = cards.filter(function (id) { return (CARDS[id].subj || "xc") === g[0]; });
+      const list = cards.filter(function (id) {
+        if ((CARDS[id].subj || "xc") !== g[0]) return false;
+        if (!kw) return true;
+        return (CARDS[id].title + " " + (CARDS[id].nav || "")).toLowerCase().indexOf(kw) >= 0;
+      });
       if (!list.length) return;
       html += '<h3 style="margin:12px 0 4px;font-size:13px;color:#2f5597">' + g[1] + "（" + list.length + "）</h3>";
       list.forEach(function (id) {
@@ -680,32 +725,103 @@ function renderLib(tab) {
         const ws = weeks[id] || [];
         const first = ws[0];
         const range = ws.length ? (ws.length > 1 ? "第 " + ws[0] + "—" + ws[ws.length - 1] + " 周" : "第 " + ws[0] + " 周") : "";
-        html += '<div class="librow"><div><div class="t">' + c.title + "</div>" +
-          '<div class="m">' + range + (ws.length ? "　·　" + ws.length + " 周用到" : "") + "</div></div>" +
-          (first ? '<a class="go btn sm" href="#/pack/' + first + "/" + id + '">打开 →</a>' : "") + "</div>";
+        const nq = qs.filter(function (x) { return x.card === id; }).length;
+        html += '<div class="librow"><div style="min-width:0"><div class="t">' + c.title + "</div>" +
+          '<div class="m">' + range + (ws.length ? "　·　" + ws.length + " 周用到" : "") + (nq ? "　·　" + nq + " 道题" : "") + "</div></div>" +
+          '<span class="go">' +
+          '<a class="btn sm" href="#/lib/quiz/' + id + '">练题 ' + nq + "</a> " +
+          (first ? '<a class="btn sm" href="#/pack/' + first + "/" + id + '">打开</a>' : "") +
+          "</span></div>";
       });
     });
     html += "</div>";
   } else {
     let shown = qs;
-    if (libState.random) shown = libState.random;
-    else if (libState.qsubj !== "all") shown = qs.filter(function (x) { return x.subj === libState.qsubj; });
+    if (libState.random) {
+      shown = libState.random;
+    } else {
+      if (libState.card) shown = shown.filter(function (x) { return x.card === libState.card; });
+      if (libState.qsubj !== "all") shown = shown.filter(function (x) { return x.subj === libState.qsubj; });
+      if (libState.q) {
+        const kw = libState.q.toLowerCase();
+        shown = shown.filter(function (x) {
+          return (x.it.q + " " + x.mod + " " + kpTitle(x.card)).toLowerCase().indexOf(kw) >= 0;
+        });
+      }
+    }
 
     html += '<div class="card"><div class="card-h"><h2>题库</h2>' +
       '<span class="tag">' + shown.length + " 题</span>" +
       '<span class="right"><button class="btn sm" data-act="librand">随机 10 题</button></span></div>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
+      (libState.card ? '<div class="good" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">当前知识点：<b>' +
+        esc(kpTitle(libState.card)) + '</b><button class="link" data-act="libcard" data-card="">清除</button></div>' : "") +
+      '<input id="qsearch" class="libsearch" placeholder="搜题目关键词，如 听证、比例、概括" value="' + esc(libState.q) + '">' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px">' +
       [["all", "全部"], ["xc", "行测"], ["zf", "执法卷"], ["sl", "申论二"]].map(function (f) {
         return '<button class="btn sm' + (libState.qsubj === f[0] && !libState.random ? " p" : "") +
           '" data-act="libsubj" data-subj="' + f[0] + '">' + f[1] + "</button>";
       }).join("") +
       (libState.random ? '<button class="btn sm ghost" data-act="liball">退出随机</button>' : "") +
       "</div>" +
-      shown.map(function (x, i) { return quizItemHTML(x, i + 1, "lib"); }).join("") +
+      (shown.length ? shown.map(function (x, i) { return quizItemHTML(x, i + 1, "lib"); }).join("") :
+        '<div class="empty">没有匹配的题目，换个关键词试试。</div>') +
       "</div>";
   }
   main.innerHTML = html;
   updateNav("lib");
+}
+
+/* ---------- 知识点：自动归类 ---------- */
+function kpTitle(id) { return (CARDS[id] && CARDS[id].title) || ""; }
+
+function guessKp(text) {
+  const t = String(text || "");
+  if (!t) return null;
+  const ids = Object.keys(CARDS);
+  const prefixOf = function (id) { return String(CARDS[id].title).split(/[：:]/)[0]; };
+
+  // 先看题目文字里有没有出现某个知识点的大类（如“行政处罚法”），有就只在该大类里找
+  const hit = ids.map(prefixOf).filter(function (p, i, arr) {
+    return p.length >= 3 && t.indexOf(p) >= 0 && arr.indexOf(p) === i;
+  }).sort(function (a, b) { return b.length - a.length; });
+
+  let pool = ids;
+  if (hit.length) {
+    const p = hit[0];
+    pool = ids.filter(function (id) { return prefixOf(id) === p; });
+  }
+
+  let best = null, bestScore = 0;
+  pool.forEach(function (id) {
+    const sub = String(CARDS[id].title).split(/[：:]/)[1] || "";
+    if (!sub) return;
+    const cands = [sub, sub.slice(0, 4)];
+    sub.split(/[、，,\s]+/).forEach(function (x) {
+      if (x.length >= 2) { cands.push(x); cands.push(x.slice(0, 2)); cands.push(x.slice(-2)); }
+    });
+    let score = 0;
+    cands.forEach(function (c) { if (c && c.length >= 2 && t.indexOf(c) >= 0) score = Math.max(score, c.length); });
+    if (score > bestScore) { bestScore = score; best = id; }
+  });
+  if (best) return best;
+  if (pool.length === 1) return pool[0];
+  return null;
+}
+
+function migrateWrong() {
+  let changed = false;
+  (S.wrong || []).forEach(function (x) {
+    if (!x.card) {
+      const id = guessKp((x.module || "") + " " + (x.source || "") + " " + (x.note || ""));
+      if (id) { x.card = id; x.kp = kpTitle(id); changed = true; }
+    }
+  });
+  if (changed) save();
+}
+
+function kpOf(text, explicit) {
+  if (explicit && CARDS[explicit]) return explicit;
+  return guessKp(text);
 }
 
 /* ============================================================
@@ -723,7 +839,7 @@ function route() {
   else if (page === "wrong") renderWrong();
   else if (page === "mock") renderMock();
   else if (page === "data") renderData();
-  else if (page === "lib") renderLib(parts[1] || "cards");
+  else if (page === "lib") renderLib(parts[1] || "cards", parts[2]);
   else renderWeek(currentWeek());
   const anchor = parts[2] ? document.getElementById(parts[2]) : null;
   if (anchor) anchor.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -763,6 +879,28 @@ document.addEventListener("change", e => {
 });
 
 document.addEventListener("input", e => {
+  if (e.target.id === "qsearch") {
+    libState.q = e.target.value; libState.random = null;
+    clearTimeout(window._lq);
+    window._lq = setTimeout(function () {
+      const pos = e.target.selectionStart;
+      renderLib("quiz");
+      const el2 = document.getElementById("qsearch");
+      if (el2) { el2.focus(); el2.setSelectionRange(pos, pos); }
+    }, 260);
+    return;
+  }
+  if (e.target.id === "csearch") {
+    libState.cq = e.target.value;
+    clearTimeout(window._lc);
+    window._lc = setTimeout(function () {
+      const pos = e.target.selectionStart;
+      renderLib("cards");
+      const el2 = document.getElementById("csearch");
+      if (el2) { el2.focus(); el2.setSelectionRange(pos, pos); }
+    }, 260);
+    return;
+  }
   if (e.target.id === "fQ") {
     wFilter.q = e.target.value;
     clearTimeout(window._fq);
@@ -781,10 +919,12 @@ document.addEventListener("submit", e => {
   const data = Object.fromEntries(new FormData(form).entries());
 
   if (kind === "wrong") {
+    const cid = kpOf((data.module || "") + " " + (data.source || "") + " " + (data.note || ""), data.kpcard);
     S.wrong.push({
       id: uid(), date: todayISO(), subject: data.subject || "xc", module: data.module || "",
       source: data.source || "", reason: data.reason || "知识盲区",
-      note: data.note || "", mastered: false
+      note: data.note || "", mastered: false,
+      card: cid || "", kp: cid ? kpTitle(cid) : ""
     });
     save(); toast("已加入错题本"); renderWrong(); updateNav("wrong");
   } else if (kind === "mock") {
@@ -818,10 +958,12 @@ document.addEventListener("click", e => {
     }
   } else if (act === "q2w") {
     const q = el.dataset.q;
+    const cardId = kpOf(el.dataset.kp || el.dataset.mod || "", el.dataset.card);
     S.wrong.push({
       id: uid(), date: todayISO(), subject: el.dataset.subj || "zf",
       module: el.dataset.mod || "学习包", source: "学习包·第 " + currentWeek() + " 周",
-      reason: "知识盲区", note: q + "\n（待补：正确思路）", mastered: false
+      reason: "知识盲区", note: q + "\n（待补：正确思路）", mastered: false,
+      card: cardId || "", kp: cardId ? kpTitle(cardId) : ""
     });
     save(); toast("已加入错题本，记得补一句正确思路");
     updateNav("wrong");
@@ -832,7 +974,12 @@ document.addEventListener("click", e => {
     const id = el.dataset.id;
     const ta = document.getElementById("ed-" + id);
     const item = S.wrong.find(x => x.id === id);
-    if (item && ta) { item.note = ta.value; save(); }
+    const sel = document.getElementById("kpsel-" + id);
+    if (item) {
+      if (ta) item.note = ta.value;
+      if (sel) { item.card = sel.value || ""; item.kp = item.card ? kpTitle(item.card) : ""; }
+      save();
+    }
     editingId = null; renderWrong(); toast("已保存");
   } else if (act === "masterW") {
     const item = S.wrong.find(x => x.id === el.dataset.id);
@@ -845,6 +992,12 @@ document.addEventListener("click", e => {
     if (!confirm("删除这条模考记录？")) return;
     S.mocks = S.mocks.filter(x => x.id !== el.dataset.id);
     save(); renderMock();
+  } else if (act === "fkp") {
+    wFilter.kp = el.dataset.kp; renderWrong();
+  } else if (act === "libcard") {
+    libState.card = el.dataset.card || null;
+    if (location.hash.indexOf("#/lib") === 0) renderLib("quiz");
+    else renderLib("cards");
   } else if (act === "libsubj") {
     libState.qsubj = el.dataset.subj; libState.random = null; renderLib("quiz");
   } else if (act === "liball") {
@@ -941,5 +1094,6 @@ function pruneTasks() {
 
 window.addEventListener("hashchange", route);
 pruneTasks();
+migrateWrong();
 updateNav("week");
 route();
