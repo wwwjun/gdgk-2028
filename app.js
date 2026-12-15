@@ -52,7 +52,7 @@ function subjTag(s) {
 /* ============================================================
    2. 状态
    ============================================================ */
-const DEFAULT_STATE = { v: 1, tasks: {}, time: {}, wrong: [], mocks: [], reviews: {}, prac: {} };
+const DEFAULT_STATE = { v: 1, tasks: {}, time: {}, wrong: [], mocks: [], reviews: {}, prac: {}, daily: {} };
 let S = loadState();
 let storageOK = true;
 
@@ -889,6 +889,7 @@ function migrateWrong() {
       const id = guessKp((x.module || "") + " " + (x.source || "") + " " + (x.note || ""));
       if (id) { x.card = id; x.kp = kpTitle(id); changed = true; }
     }
+    if (!x.next) { x.next = todayISO(); changed = true; }
   });
   if (changed) save();
 }
@@ -956,6 +957,75 @@ function renderRetry(shuffle) {
 }
 
 /* ============================================================
+   11.6.5 视图：今日
+   ============================================================ */
+function renderToday() {
+  const t = todayISO();
+  const w = currentWeek();
+  const p = phaseOf(w);
+  const st = weekStats(w);
+  const units = unitsOf(w);
+  const todo = units.filter(function (u) { return !isDone(u.id); });
+  const active = (S.wrong || []).filter(function (x) { return !x.mastered; });
+  const due = active.filter(function (x) { return x.next && x.next <= t; });
+  const mc = masteryCounts();
+  const weak = mc.red + mc.yellow;
+  const day = (S.daily || {})[t] || { ok: 0, bad: 0 };
+  const tot = day.ok + day.bad;
+
+  let html = '<div class="hero"><div class="eyebrow">' + fmtCN(t) + " · " + p.name + "</div>" +
+    "<h1>今天</h1>" +
+    '<div class="dates">第 ' + w + " 周 · 距笔试 " + Math.abs(daysToExam()) + " 天</div>" +
+    '<div class="row">' +
+      '<div class="stat"><b>' + todo.length + " / " + units.length + "</b> 本周待完成</div>" +
+      '<div class="stat"><b>' + due.length + "</b> 到期错题</div>" +
+      '<div class="stat"><b>' + weak + "</b> 薄弱知识点</div>" +
+    "</div></div>";
+
+  html += '<div class="grid g3">' +
+    '<a class="kpi" href="#/retry"><div class="lab">错题重练</div>' +
+      '<div class="val">' + due.length + ' <small>到期</small></div>' +
+      '<div class="small muted">' + (due.length ? "先清到期的" : "暂无到期，可主动练") + "</div></a>" +
+    '<a class="kpi" href="#/lib/quiz"><div class="lab">题库练习</div>' +
+      '<div class="val">10 <small>题/轮</small></div>' +
+      '<div class="small muted">' + (weak ? "只练未掌握" : "随机 10 题") + "</div></a>" +
+    '<a class="kpi" href="#/week/' + w + '"><div class="lab">本周里程碑</div>' +
+      '<div class="val">' + (units.length - todo.length) + " / " + units.length + "</div>" +
+      '<div class="small muted">' + p.name + "</div></a>" +
+    "</div>";
+
+  html += '<div class="card"><div class="card-h"><h2>今天做了什么</h2><span class="right">' +
+    (tot ? "正确率 " + Math.round(day.ok / tot * 100) + "%" : "还没开始") + "</span></div>" +
+    '<div class="grid g3">' +
+    '<div class="kpi"><div class="lab">练题</div><div class="val">' + tot + ' <small>题次</small></div></div>' +
+    '<div class="kpi"><div class="lab">计时</div><div class="val">' + Math.round(((S.time || {})[t] || 0) / 60) + ' <small>分钟</small></div></div>' +
+    '<div class="kpi"><div class="lab">错题本</div><div class="val">' + active.length + ' <small>未掌握</small></div></div>' +
+    "</div></div>";
+
+  html += '<div class="card"><div class="card-h"><h2>本周里程碑</h2><span class="tag">还剩 ' + todo.length + " 项</span>" +
+    '<span class="right"><a href="#/week/' + w + '">看学习包 →</a></span></div>' +
+    units.map(function (u) {
+      const done = isDone(u.id);
+      return '<label class="task ' + (done ? "done" : "") + '"><input type="checkbox" data-task="' + u.id + '"' +
+        (done ? " checked" : "") + '><div class="body"><div class="t">' + subjTag(u.s) + esc(u.t) + "</div>" +
+        '<div class="m">达标：' + criterion(u.s, u.t) + "</div></div></label>";
+    }).join("") + "</div>";
+
+  if (due.length) {
+    html += '<div class="card"><div class="card-h"><h2>到期错题（' + due.length + '）</h2>' +
+      '<span class="right"><a href="#/retry">去重练 →</a></span></div>' +
+      due.slice(0, 5).map(function (x) {
+        return '<div class="witem" style="padding:8px 0"><div class="top">' + subjTag(x.subject) +
+          "<span>" + esc(x.kp || x.module || "未归类") + "</span><span>·</span><span>连对 " + (x.streak || 0) + "/3</span></div>" +
+          '<div class="q small">' + esc((x.q || x.note || "").slice(0, 60)) + "…</div></div>";
+      }).join("") + "</div>";
+  }
+
+  main.innerHTML = html;
+  updateNav("today");
+}
+
+/* ============================================================
    11.7 视图：打印题库
    ============================================================ */
 function renderPrint() {
@@ -994,12 +1064,13 @@ function renderPrint() {
    12. 路由
    ============================================================ */
 function route() {
-  const h = (location.hash || "#/week").replace(/^#\/?/, "");
+  const h = (location.hash || "#/today").replace(/^#\/?/, "");
   const parts = h.split("/").filter(Boolean);
   const page = parts[0] || "week";
   const arg = parts[1] ? parseInt(parts[1], 10) : null;
   storageWarn();
-  if (page === "week") renderWeek(arg || currentWeek());
+  if (page === "today" || page === "") renderToday();
+  else if (page === "week") renderWeek(arg || currentWeek());
   else if (page === "plan") renderPlan();
   else if (page === "pack") renderPack(arg || currentWeek());
   else if (page === "wrong") renderWrong();
@@ -1139,7 +1210,8 @@ document.addEventListener("click", e => {
       module: el.dataset.mod || "学习包",
       source: "学习包·第 " + ((location.hash.match(/#\/pack\/(\d+)/) || [])[1] || currentWeek()) + " 周",
       reason: "知识盲区", note: q + "\n（待补：正确思路）", mastered: false,
-      card: cardId || "", kp: cardId ? kpTitle(cardId) : ""
+      card: cardId || "", kp: cardId ? kpTitle(cardId) : "",
+      streak: 0, next: iso(addDays(parseISO(todayISO()), 1))
     });
     save(); toast("已加入错题本，记得补一句正确思路");
     updateNav("wrong");
@@ -1192,7 +1264,8 @@ document.addEventListener("click", e => {
           id: uid(), date: todayISO(), subject: (CARDS[card] && CARDS[card].subj) || "xc",
           module: "", source: "题库练习", reason: "知识盲区",
           note: qt + "\n（待补：正确思路）", mastered: false,
-          card: card, kp: card ? kpTitle(card) : "", q: qt
+          card: card, kp: card ? kpTitle(card) : "", q: qt,
+          streak: 0, next: iso(addDays(parseISO(todayISO()), 1))
         });
       }
     }
@@ -1201,12 +1274,25 @@ document.addEventListener("click", e => {
       if (w) {
         if (ok) {
           w.streak = (w.streak || 0) + 1;
-          if (w.streak >= 3) { w.mastered = true; w.masteredAt = todayISO(); }
+          if (w.streak >= 3) {
+            w.mastered = true; w.masteredAt = todayISO();
+          } else {
+            const gap = w.streak >= 2 ? 7 : (w.streak === 1 ? 3 : 1);
+            w.next = iso(addDays(parseISO(todayISO()), gap));
+          }
         } else {
           w.streak = 0;
+          w.next = iso(addDays(parseISO(todayISO()), 1));
         }
       }
     }
+    (function () {
+      const d = todayISO();
+      S.daily = S.daily || {};
+      S.daily[d] = S.daily[d] || { ok: 0, bad: 0 };
+      S.daily[d].ok += ok ? 1 : 0;
+      S.daily[d].bad += ok ? 0 : 1;
+    })();
     save();
     if (box.dataset.wrong) {
       const w2 = (S.wrong || []).find(function (x) { return x.id === box.dataset.wrong; });
