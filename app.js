@@ -1482,7 +1482,11 @@ function pruneTasks() {
   const valid = new Set();
   for (let w = 1; w <= TOTAL_WEEKS; w++) unitsOf(w).forEach(u => valid.add(u.id));
   let changed = false;
-  Object.keys(S.tasks).forEach(k => { if (!valid.has(k)) { delete S.tasks[k]; changed = true; } });
+  Object.keys(S.tasks).forEach(function (k) {
+    if (valid.has(k)) return;
+    if (k.indexOf("sp-") === 0) return;   // 冲刺清单的任务不清理
+    delete S.tasks[k]; changed = true;
+  });
   if (changed) save();
 }
 
