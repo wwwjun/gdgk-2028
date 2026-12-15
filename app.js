@@ -959,8 +959,81 @@ function renderRetry(shuffle) {
 /* ============================================================
    11.6.5 视图：今日
    ============================================================ */
+function sprintTasksFor(t) {
+  const d = parseISO(t);
+  const dow = d.getDay();
+  const odd = d.getDate() % 2 === 1;
+  const list = [];
+  if (dow === 0) {
+    list.push({ k: "模考", t: "全真模考：上午 9:00 行测、下午 14:30 执法卷，各按考试时长", m: 240 });
+  } else {
+    list.push({ k: "整卷", t: odd ? "行测 1 套，90 分钟，严格按考试节奏" : "执法卷 1 套，150 分钟", m: 150 });
+  }
+  list.push({ k: "必背", t: odd ? "默写：处罚期限、许可期限、强制期限" : "默写：复议/诉讼期限、赔偿、公务员处分", m: 20 });
+  list.push({ k: "错题", t: "重练 10 题，再把错题本过一遍", m: 30 });
+  if (dow === 2 || dow === 5) {
+    list.push({ k: "申论", t: "整套 1 套（150 分钟）或大作文 1 篇（40 分钟）", m: 60 });
+  }
+  return list;
+}
+
+function renderSprint(left, t) {
+  const list = sprintTasksFor(t);
+  const done = list.filter(function (x, i) { return isDone("sp-" + t + "-" + i); }).length;
+  const active = (S.wrong || []).filter(function (x) { return !x.mastered; });
+  const due = active.filter(function (x) { return x.next && x.next <= t; });
+
+  let html = '<div class="hero"><div class="eyebrow">冲刺期 · 最后 ' + left + " 天</div>" +
+    "<h1>第 " + currentWeek() + " 周 · 冲刺</h1>" +
+    '<div class="dates">' + fmtCN(t) + " · 距笔试 " + left + " 天</div>" +
+    '<div class="row">' +
+      '<div class="stat"><b>' + done + " / " + list.length + "</b> 今日完成</div>" +
+      '<div class="stat"><b>' + due.length + "</b> 到期错题</div>" +
+      '<div class="stat"><b>' + active.length + "</b> 未掌握</div>" +
+    "</div></div>";
+
+  if (left <= 7) {
+    html += '<div class="warnbox">最后一周：不学新内容、不做新题。只做三件事——看错题本、默写必背清单、把作息调到考试时间。</div>';
+  }
+
+  html += '<div class="card"><div class="card-h"><h2>今日冲刺清单</h2><span class="tag">' + list.length + " 项</span>" +
+    '<span class="right">勾选即保存</span></div>' +
+    list.map(function (x, i) {
+      const id = "sp-" + t + "-" + i;
+      const on = isDone(id);
+      return '<label class="task ' + (on ? "done" : "") + '"><input type="checkbox" data-task="' + id + '"' +
+        (on ? " checked" : "") + '><div class="body"><div class="t">' +
+        '<span class="subj fp">' + x.k + "</span>" + esc(x.t) + "</div>" +
+        '<div class="m">约 ' + x.m + " 分钟</div></div></label>";
+    }).join("") + "</div>";
+
+  html += '<div class="grid g3">' +
+    '<a class="kpi" href="#/retry"><div class="lab">错题重练</div><div class="val">' + due.length + ' <small>到期</small></div></a>' +
+    '<a class="kpi" href="#/lib/quiz"><div class="lab">题库</div><div class="val">' + allQuestions().length + ' <small>题</small></div></a>' +
+    '<a class="kpi" href="#/mock"><div class="lab">模考记录</div><div class="val">' + S.mocks.length + ' <small>次</small></div></a>' +
+    "</div>";
+
+  if (due.length) {
+    html += '<div class="card"><div class="card-h"><h2>到期错题（' + due.length + '）</h2><span class="right"><a href="#/retry">去重练 →</a></span></div>' +
+      due.slice(0, 5).map(function (x) {
+        return '<div class="witem" style="padding:8px 0"><div class="top">' + subjTag(x.subject) +
+          "<span>" + esc(x.kp || x.module || "未归类") + "</span><span>·</span><span>连对 " + (x.streak || 0) + "/3</span></div>" +
+          '<div class="q small">' + esc((x.q || x.note || "").slice(0, 56)) + "…</div></div>";
+      }).join("") + "</div>";
+  }
+  main.innerHTML = html;
+  updateNav("today");
+}
+
 function renderToday() {
   const t = todayISO();
+  const left = daysToExam();
+  const pm = (location.search || "").match(/sprint=(\d+)/);
+  if (pm) { renderSprint(Math.max(0, parseInt(pm[1], 10)), t); return; }
+  if (left <= 30 && left >= 0) {
+    renderSprint(left, t);
+    return;
+  }
   const w = currentWeek();
   const p = phaseOf(w);
   const st = weekStats(w);
