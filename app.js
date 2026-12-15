@@ -680,7 +680,7 @@ function updateWeekStats(w) {
 /* ============================================================
    11.4 视图：一题一屏练习
    ============================================================ */
-let drillState = { list: [], i: 0, ok: 0, bad: 0, chosen: -1, revealed: false, t0: 0 };
+let drillState = { list: [], i: 0, ans: [], pick: -1, t0: 0, done: false };
 
 function drillPool(mode) {
   const all = allQuestions();
@@ -706,7 +706,8 @@ function startDrill(mode) {
     const j = Math.floor(Math.random() * (i + 1));
     const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
   }
-  drillState = { list: pool.slice(0, 10), i: 0, ok: 0, bad: 0, chosen: -1, revealed: false, t0: Date.now() };
+  const list = pool.slice(0, 10);
+  drillState = { list: list, i: 0, ans: list.map(function () { return null; }), pick: -1, t0: Date.now(), done: false };
   if (location.hash === "#/drill") renderDrill(); else location.hash = "#/drill";
 }
 
@@ -743,57 +744,82 @@ function drillRecord(q, ok) {
 function renderDrill() {
   const st = drillState;
   if (!st.list.length) { startDrill("random"); return; }
-  if (st.i >= st.list.length) {
-    const total = st.ok + st.bad;
+
+  const answered = st.ans.filter(Boolean);
+  const okN = answered.filter(function (a) { return a.ok; }).length;
+  const badN = answered.length - okN;
+  const total = st.list.length;
+
+  if (st.done) {
     const sec = Math.max(1, Math.round((Date.now() - st.t0) / 1000));
-    main.innerHTML = '<div class="card drill-summary"><div class="big">' + st.ok + " / " + total + "</div>" +
-      '<div class="sub">本轮 ' + total + " 题 · 用时 " + Math.floor(sec / 60) + " 分 " + (sec % 60) + " 秒" +
-      (total ? " · 正确率 " + Math.round(st.ok / total * 100) + "%" : "") + "</div>" +
+    const skipped = total - answered.length;
+    main.innerHTML = '<div class="drill-wrap"><div class="card drill-summary"><div class="big">' + okN + " / " + total + "</div>" +
+      '<div class="sub">答对 ' + okN + " · 答错 " + badN + (skipped ? " · 跳过 " + skipped : "") +
+      " · 用时 " + Math.floor(sec / 60) + " 分 " + (sec % 60) + " 秒" +
+      (total ? " · 正确率 " + Math.round(okN / total * 100) + "%" : "") + "</div>" +
       '<div class="drill-actions"><button class="btn p" data-act="drill-again">再练 10 题</button>' +
       '<a class="btn" href="#/retry">重练错题</a></div>' +
-      '<div style="margin-top:12px"><a class="link" href="#/today">回今日</a></div></div>';
+      '<div style="margin-top:12px"><a class="link" href="#/today">回今日</a></div></div></div>';
     updateNav("drill");
     return;
   }
 
   const q = st.list[st.i];
   const it = q.it;
-  const n = st.i + 1;
-  const total = st.list.length;
+  const cur = st.ans[st.i];
+  const revealed = !!cur;
   const right = it.a;
 
-  let opts = it.opts.map(function (o, idx) {
-    const letter = String.fromCharCode(65 + idx);
-    let cls = "opt-btn";
-    if (st.revealed) {
-      if (letter === right) cls += " right";
-      else if (idx === st.chosen) cls += " wrong";
-    } else if (idx === st.chosen) cls += " sel";
-    return '<button class="' + cls + '" data-act="drill-opt" data-i="' + idx + '"' + (st.revealed ? " disabled" : "") + ">" + esc(o) + "</button>";
+  const dots = st.list.map(function (_, idx) {
+    const a = st.ans[idx];
+    let cls = "dot-step";
+    if (a) cls += a.ok ? " ok" : " bad";
+    if (idx === st.i) cls += " cur";
+    return '<span class="' + cls + '"></span>';
   }).join("");
 
-  let ans = "";
-  if (st.revealed) {
-    const mine = st.chosen >= 0 ? String.fromCharCode(65 + st.chosen) : "未选";
-    const ok = mine === right;
-    ans = '<div class="drill-ans"><div class="verdict ' + (ok ? "ok" : "no") + '">' +
-      (ok ? "✓ 答对了" : "✗ 答错了，你的选择 " + mine + "，正确答案 " + right) + "</div>" +
+  const opts = it.opts.map(function (o, idx) {
+    const letter = String.fromCharCode(65 + idx);
+    let cls = "opt-btn";
+    if (revealed) {
+      if (letter === right) cls += " right";
+      else if (cur.chosen === idx) cls += " wrong";
+    } else if (st.pick === idx) cls += " sel";
+    return '<button class="' + cls + '" data-act="drill-opt" data-i="' + idx + '"' + (revealed ? " disabled" : "") + ">" + esc(o) + "</button>";
+  }).join("");
+
+  let ansHtml = "";
+  if (revealed) {
+    const mine = cur.chosen >= 0 ? String.fromCharCode(65 + cur.chosen) : "未选";
+    ansHtml = '<div class="drill-ans"><div class="verdict ' + (cur.ok ? "ok" : "no") + '">' +
+      (cur.ok ? "✓ 答对了" : "✗ 答错了，你的选择 " + mine + "，正确答案 " + right) + "</div>" +
       '<div class="sol">' + it.sol + "</div></div>";
   }
 
-  main.innerHTML = '<div class="page-head"><div><h1>练习</h1><div class="sub">' + esc(q.mod || kpTitle(q.card)) +
-    '</div></div><div class="spacer"></div><a class="btn" href="#/today">退出</a></div>' +
-    '<div class="card"><div class="drill-head"><span class="step">第 ' + n + " / " + total + " 题</span>" +
-    '<span class="score">✓ ' + st.ok + "　✗ " + st.bad + "</span></div>" +
-    '<div class="drill-bar"><i style="width:' + Math.round((n - 1) / total * 100) + '%"></i></div>' +
-    '<div class="drill-q">' + esc(it.q) + "</div>" + opts + ans +
-    '<div class="drill-actions">' +
-    (st.revealed
-      ? '<button class="btn p" data-act="drill-next">下一题 <span class="kbd">Enter</span></button>'
-      : '<button class="btn p" data-act="drill-check"' + (st.chosen < 0 ? " disabled" : "") + '>确认答案 <span class="kbd">Enter</span></button>') +
-    "</div>" +
-    '<div class="small muted" style="margin-top:10px">键盘：<span class="kbd">1</span>—<span class="kbd">4</span> 选项，<span class="kbd">Enter</span> 确认 / 下一题</div>' +
-    "</div>";
+  const isLast = st.i === total - 1;
+  const prevBtn = '<button class="btn" data-act="drill-prev"' + (st.i === 0 ? " disabled" : "") + '>← 上一题</button>';
+  const nextBtn = revealed
+    ? (isLast
+      ? '<button class="btn p" data-act="drill-finish">完成 <span class="kbd">Enter</span></button>'
+      : '<button class="btn p" data-act="drill-next">下一题 → <span class="kbd">Enter</span></button>')
+    : '<button class="btn" data-act="drill-skip">跳过 →</button>';
+
+  main.innerHTML =
+    '<div class="drill-wrap">' +
+    '<div class="page-head" style="margin-bottom:10px"><div><h1>练习</h1>' +
+    '<div class="sub">' + esc(q.mod || kpTitle(q.card)) + "</div></div>" +
+    '<div class="spacer"></div><a class="btn" href="#/today">退出</a></div>' +
+    '<div class="card"><div class="drill-head"><span class="step">第 ' + (st.i + 1) + " / " + total + " 题</span>" +
+    '<span class="score">✓ ' + okN + "　✗ " + badN + "　已答 " + answered.length + "</span></div>" +
+    '<div class="dots-row">' + dots + "</div>" +
+    '<div class="drill-bar"><i style="width:' + Math.round(answered.length / total * 100) + '%"></i></div>' +
+    '<div class="drill-q">' + esc(it.q) + "</div>" + opts + ansHtml +
+    '<div class="drill-actions">' + prevBtn +
+    (revealed ? "" : '<button class="btn p" data-act="drill-check"' + (st.pick < 0 ? " disabled" : "") + '>确认答案 <span class="kbd">Enter</span></button>') +
+    nextBtn + "</div>" +
+    '<div class="small muted" style="margin-top:10px">键盘：<span class="kbd">1</span>—<span class="kbd">4</span> 选项，' +
+    '<span class="kbd">Enter</span> 确认，<span class="kbd">←</span> <span class="kbd">→</span> 上一题/下一题</div>' +
+    "</div></div>";
   updateNav("drill");
 }
 
@@ -1154,13 +1180,10 @@ function renderToday() {
   const left = daysToExam();
   const pm = (location.search || "").match(/sprint=(\d+)/);
   if (pm) { renderSprint(Math.max(0, parseInt(pm[1], 10)), t); return; }
-  if (left <= 30 && left >= 0) {
-    renderSprint(left, t);
-    return;
-  }
+  if (left <= 30 && left >= 0) { renderSprint(left, t); return; }
+
   const w = currentWeek();
   const p = phaseOf(w);
-  const st = weekStats(w);
   const units = unitsOf(w);
   const todo = units.filter(function (u) { return !isDone(u.id); });
   const active = (S.wrong || []).filter(function (x) { return !x.mastered; });
@@ -1170,7 +1193,7 @@ function renderToday() {
   const day = (S.daily || {})[t] || { ok: 0, bad: 0 };
   const tot = day.ok + day.bad;
 
-  let html = '<div class="hero"><div class="eyebrow">' + fmtCN(t) + " · " + p.name + "</div>" +
+  const hero = '<div class="hero"><div class="eyebrow">' + fmtCN(t) + " · " + p.name + "</div>" +
     "<h1>今天</h1>" +
     '<div class="dates">第 ' + w + " 周 · 距笔试 " + Math.abs(daysToExam()) + " 天</div>" +
     '<div class="row">' +
@@ -1179,31 +1202,11 @@ function renderToday() {
       '<div class="stat"><b>' + weak + "</b> 薄弱知识点</div>" +
     "</div></div>";
 
-  html += '<button class="cta" data-act="drill-start" style="width:100%;text-align:left;border:0;cursor:pointer">' +
+  const cta = '<button class="cta" data-act="drill-start">' +
     '<div><div class="t">开始练 10 题</div><div class="s">约 8 分钟 · 一题一屏 · 自动判对错、错题自动入库</div></div>' +
     '<span class="go">开始</span></button>';
 
-  html += '<div class="grid g3">' +
-    '<a class="kpi" href="#/retry"><div class="lab">错题重练</div>' +
-      '<div class="val">' + due.length + ' <small>到期</small></div>' +
-      '<div class="small muted">' + (due.length ? "先清到期的" : "暂无到期，可主动练") + "</div></a>" +
-    '<a class="kpi" href="#/lib/quiz"><div class="lab">题库练习</div>' +
-      '<div class="val">10 <small>题/轮</small></div>' +
-      '<div class="small muted">' + (weak ? "只练未掌握" : "随机 10 题") + "</div></a>" +
-    '<a class="kpi" href="#/week/' + w + '"><div class="lab">本周里程碑</div>' +
-      '<div class="val">' + (units.length - todo.length) + " / " + units.length + "</div>" +
-      '<div class="small muted">' + p.name + "</div></a>" +
-    "</div>";
-
-  html += '<div class="card"><div class="card-h"><h2>今天做了什么</h2><span class="right">' +
-    (tot ? "正确率 " + Math.round(day.ok / tot * 100) + "%" : "还没开始") + "</span></div>" +
-    '<div class="grid g3">' +
-    '<div class="kpi"><div class="lab">练题</div><div class="val">' + tot + ' <small>题次</small></div></div>' +
-    '<div class="kpi"><div class="lab">计时</div><div class="val">' + Math.round(((S.time || {})[t] || 0) / 60) + ' <small>分钟</small></div></div>' +
-    '<div class="kpi"><div class="lab">错题本</div><div class="val">' + active.length + ' <small>未掌握</small></div></div>' +
-    "</div></div>";
-
-  html += '<div class="card"><div class="card-h"><h2>本周里程碑</h2><span class="tag">还剩 ' + todo.length + " 项</span>" +
+  const milestones = '<div class="card"><div class="card-h"><h2>本周里程碑</h2><span class="tag">还剩 ' + todo.length + " 项</span>" +
     '<span class="right"><a href="#/week/' + w + '">看学习包 →</a></span></div>' +
     units.map(function (u) {
       const done = isDone(u.id);
@@ -1212,8 +1215,9 @@ function renderToday() {
         '<div class="m">达标：' + criterion(u.s, u.t) + "</div></div></label>";
     }).join("") + "</div>";
 
+  let dueCard = "";
   if (due.length) {
-    html += '<div class="card"><div class="card-h"><h2>到期错题（' + due.length + '）</h2>' +
+    dueCard = '<div class="card"><div class="card-h"><h2>到期错题（' + due.length + '）</h2>' +
       '<span class="right"><a href="#/retry">去重练 →</a></span></div>' +
       due.slice(0, 5).map(function (x) {
         return '<div class="witem" style="padding:8px 0"><div class="top">' + subjTag(x.subject) +
@@ -1222,7 +1226,28 @@ function renderToday() {
       }).join("") + "</div>";
   }
 
-  main.innerHTML = html;
+  const stats = '<div class="card"><div class="card-h"><h2>今天做了什么</h2><span class="right">' +
+    (tot ? "正确率 " + Math.round(day.ok / tot * 100) + "%" : "还没开始") + "</span></div>" +
+    '<div class="grid g3">' +
+    '<div class="kpi"><div class="lab">练题</div><div class="val">' + tot + ' <small>题次</small></div></div>' +
+    '<div class="kpi"><div class="lab">计时</div><div class="val">' + Math.round(((S.time || {})[t] || 0) / 60) + ' <small>分钟</small></div></div>' +
+    '<div class="kpi"><div class="lab">未掌握</div><div class="val">' + active.length + ' <small>错题</small></div></div>' +
+    "</div></div>";
+
+  const entries = '<div class="grid g2">' +
+    '<a class="kpi" href="#/retry"><div class="lab">错题重练</div>' +
+      '<div class="val">' + due.length + ' <small>到期</small></div></a>' +
+    '<a class="kpi" href="#/lib/quiz"><div class="lab">题库</div>' +
+      '<div class="val">' + allQuestions().length + ' <small>题</small></div></a>' +
+    '<a class="kpi" href="#/week/' + w + '"><div class="lab">本周学习包</div>' +
+      '<div class="val">' + (units.length - todo.length) + " / " + units.length + "</div></a>" +
+    '<a class="kpi" href="#/mock"><div class="lab">模考记录</div>' +
+      '<div class="val">' + S.mocks.length + ' <small>次</small></div></a>' +
+    "</div>";
+
+  main.innerHTML = hero +
+    '<div class="today-cols"><div class="col">' + cta + milestones + dueCard + "</div>" +
+    '<div class="col">' + stats + entries + "</div></div>";
   updateNav("today");
 }
 
@@ -1514,24 +1539,27 @@ document.addEventListener("click", e => {
   } else if (act === "drill-start") {
     startDrill("random");
   } else if (act === "drill-opt") {
-    if (drillState.revealed) return;
-    drillState.chosen = parseInt(el.dataset.i, 10);
+    if (drillState.ans[drillState.i]) return;
+    drillState.pick = parseInt(el.dataset.i, 10);
     renderDrill();
   } else if (act === "drill-check") {
-    if (drillState.chosen < 0) return;
+    if (drillState.pick < 0) return;
     const q = drillState.list[drillState.i];
-    const letter = String.fromCharCode(65 + drillState.chosen);
-    const ok = letter === q.it.a;
-    drillState.revealed = true;
-    drillState.ok += ok ? 1 : 0;
-    drillState.bad += ok ? 0 : 1;
+    const ok = String.fromCharCode(65 + drillState.pick) === q.it.a;
+    drillState.ans[drillState.i] = { chosen: drillState.pick, ok: ok };
+    drillState.pick = -1;
     drillRecord(q, ok);
     renderDrill();
+  } else if (act === "drill-prev") {
+    if (drillState.i > 0) { drillState.i--; drillState.pick = -1; renderDrill(); }
   } else if (act === "drill-next") {
-    drillState.i++;
-    drillState.chosen = -1;
-    drillState.revealed = false;
-    renderDrill();
+    if (drillState.i < drillState.list.length - 1) { drillState.i++; drillState.pick = -1; renderDrill(); }
+    else { drillState.done = true; renderDrill(); }
+  } else if (act === "drill-skip") {
+    if (drillState.i < drillState.list.length - 1) { drillState.i++; drillState.pick = -1; renderDrill(); }
+    else { drillState.done = true; renderDrill(); }
+  } else if (act === "drill-finish") {
+    drillState.done = true; renderDrill();
   } else if (act === "drill-again") {
     startDrill("random");
   } else if (act === "retry-shuffle") {
@@ -1644,19 +1672,31 @@ function pruneTasks() {
 
 document.addEventListener("keydown", function (e) {
   if (!/^#\/drill/.test(location.hash)) return;
+  const st = drillState;
+  if (!st.list.length || st.done) return;
+  const q = st.list[st.i];
   if (e.key >= "1" && e.key <= "4") {
     const i = parseInt(e.key, 10) - 1;
-    if (!drillState.revealed && i < (drillState.list[drillState.i] || { it: { opts: [] } }).it.opts.length) {
-      drillState.chosen = i; renderDrill();
-    }
+    if (!st.ans[st.i] && i < q.it.opts.length) { st.pick = i; renderDrill(); }
+    e.preventDefault();
+  } else if (e.key === "ArrowLeft") {
+    if (st.i > 0) { st.i--; st.pick = -1; renderDrill(); }
+    e.preventDefault();
+  } else if (e.key === "ArrowRight") {
+    if (st.i < st.list.length - 1) { st.i++; st.pick = -1; } else { st.done = true; }
+    renderDrill(); e.preventDefault();
   } else if (e.key === "Enter") {
-    if (drillState.revealed) { drillState.i++; drillState.chosen = -1; drillState.revealed = false; renderDrill(); }
-    else if (drillState.chosen >= 0) {
-      const q = drillState.list[drillState.i];
-      const ok = String.fromCharCode(65 + drillState.chosen) === q.it.a;
-      drillState.revealed = true; drillState.ok += ok ? 1 : 0; drillState.bad += ok ? 0 : 1;
-      drillRecord(q, ok); renderDrill();
+    if (!st.ans[st.i] && st.pick >= 0) {
+      const ok = String.fromCharCode(65 + st.pick) === q.it.a;
+      st.ans[st.i] = { chosen: st.pick, ok: ok };
+      st.pick = -1;
+      drillRecord(q, ok);
+      renderDrill();
+    } else if (st.ans[st.i]) {
+      if (st.i < st.list.length - 1) { st.i++; st.pick = -1; } else { st.done = true; }
+      renderDrill();
     }
+    e.preventDefault();
   }
 });
 

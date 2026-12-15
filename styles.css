@@ -369,3 +369,27 @@ table.tb td.num{font-variant-numeric:tabular-nums}
 .cta .go{margin-left:auto;background:#fff;color:#1f3864;border-radius:99px;padding:9px 18px;font-weight:700;font-size:14px;white-space:nowrap}
 .cta:hover{filter:brightness(1.05)}
 @media (max-width:640px){.cta{flex-wrap:wrap}.cta .go{width:100%;text-align:center;margin:10px 0 0}}
+
+/* 练习：进度点与窄栏 */
+.drill-wrap{max-width:760px;margin:0 auto}
+.dots-row{display:flex;gap:5px;margin:2px 0 10px}
+.dot-step{flex:1;height:5px;border-radius:3px;background:#e6ecf5}
+.dot-step.ok{background:#7cc39b}
+.dot-step.bad{background:#e0a29b}
+.dot-step.cur{background:#2e75b6}
+
+/* 今日双栏（桌面） */
+.today-cols .col{min-width:0}
+.g2{grid-template-columns:repeat(2,1fr)}
+@media (min-width:1000px){
+  .today-cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+}
+
+/* 桌面端整体布局 */
+@media (min-width:1100px){
+  .main{max-width:1280px;margin:0 auto;padding:30px 40px 90px}
+  .hero{padding:26px 30px;border-radius:20px}
+  .hero h1{font-size:30px}
+  .page-head h1{font-size:26px}
+  .card{padding:20px 22px}
+}
