@@ -678,6 +678,126 @@ function updateWeekStats(w) {
 }
 
 /* ============================================================
+   11.4 视图：一题一屏练习
+   ============================================================ */
+let drillState = { list: [], i: 0, ok: 0, bad: 0, chosen: -1, revealed: false, t0: 0 };
+
+function drillPool(mode) {
+  const all = allQuestions();
+  if (mode === "weak") {
+    const weak = all.filter(function (x) {
+      const l = masteryOf(x.card).level;
+      return l === "red" || l === "yellow";
+    });
+    return weak.length >= 5 ? weak : all;
+  }
+  if (mode === "due") {
+    const cards = {};
+    (S.wrong || []).forEach(function (w) { if (!w.mastered) cards[w.card] = 1; });
+    const hit = all.filter(function (x) { return cards[x.card]; });
+    return hit.length ? hit : all;
+  }
+  return all;
+}
+
+function startDrill(mode) {
+  const pool = drillPool(mode).slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+  }
+  drillState = { list: pool.slice(0, 10), i: 0, ok: 0, bad: 0, chosen: -1, revealed: false, t0: Date.now() };
+  if (location.hash === "#/drill") renderDrill(); else location.hash = "#/drill";
+}
+
+function drillRecord(q, ok) {
+  const card = q.card, t = todayISO();
+  S.prac[card] = S.prac[card] || { tries: 0, ok: 0, bad: 0 };
+  S.prac[card].ok = (S.prac[card].ok || 0) + (ok ? 1 : 0);
+  S.prac[card].bad = (S.prac[card].bad || 0) + (ok ? 0 : 1);
+  S.prac[card].tries = (S.prac[card].ok || 0) + (S.prac[card].bad || 0);
+  S.prac[card].last = t;
+  S.daily = S.daily || {};
+  S.daily[t] = S.daily[t] || { ok: 0, bad: 0 };
+  S.daily[t].ok += ok ? 1 : 0;
+  S.daily[t].bad += ok ? 0 : 1;
+
+  if (!ok) {
+    const qt = q.it.q;
+    const exists = (S.wrong || []).some(function (x) {
+      return (x.q || x.note || "").indexOf(qt.slice(0, 20)) === 0;
+    });
+    if (!exists) {
+      S.wrong.push({
+        id: uid(), date: t, subject: q.subj || "xc", module: q.mod || "", source: "练习",
+        reason: "知识盲区", note: qt + "\n（待补：正确思路）", mastered: false,
+        card: card, kp: kpTitle(card), q: qt,
+        streak: 0, next: iso(addDays(parseISO(t), 1))
+      });
+    }
+  }
+  save();
+  updateNav("drill");
+}
+
+function renderDrill() {
+  const st = drillState;
+  if (!st.list.length) { startDrill("random"); return; }
+  if (st.i >= st.list.length) {
+    const total = st.ok + st.bad;
+    const sec = Math.max(1, Math.round((Date.now() - st.t0) / 1000));
+    main.innerHTML = '<div class="card drill-summary"><div class="big">' + st.ok + " / " + total + "</div>" +
+      '<div class="sub">本轮 ' + total + " 题 · 用时 " + Math.floor(sec / 60) + " 分 " + (sec % 60) + " 秒" +
+      (total ? " · 正确率 " + Math.round(st.ok / total * 100) + "%" : "") + "</div>" +
+      '<div class="drill-actions"><button class="btn p" data-act="drill-again">再练 10 题</button>' +
+      '<a class="btn" href="#/retry">重练错题</a></div>' +
+      '<div style="margin-top:12px"><a class="link" href="#/today">回今日</a></div></div>';
+    updateNav("drill");
+    return;
+  }
+
+  const q = st.list[st.i];
+  const it = q.it;
+  const n = st.i + 1;
+  const total = st.list.length;
+  const right = it.a;
+
+  let opts = it.opts.map(function (o, idx) {
+    const letter = String.fromCharCode(65 + idx);
+    let cls = "opt-btn";
+    if (st.revealed) {
+      if (letter === right) cls += " right";
+      else if (idx === st.chosen) cls += " wrong";
+    } else if (idx === st.chosen) cls += " sel";
+    return '<button class="' + cls + '" data-act="drill-opt" data-i="' + idx + '"' + (st.revealed ? " disabled" : "") + ">" + esc(o) + "</button>";
+  }).join("");
+
+  let ans = "";
+  if (st.revealed) {
+    const mine = st.chosen >= 0 ? String.fromCharCode(65 + st.chosen) : "未选";
+    const ok = mine === right;
+    ans = '<div class="drill-ans"><div class="verdict ' + (ok ? "ok" : "no") + '">' +
+      (ok ? "✓ 答对了" : "✗ 答错了，你的选择 " + mine + "，正确答案 " + right) + "</div>" +
+      '<div class="sol">' + it.sol + "</div></div>";
+  }
+
+  main.innerHTML = '<div class="page-head"><div><h1>练习</h1><div class="sub">' + esc(q.mod || kpTitle(q.card)) +
+    '</div></div><div class="spacer"></div><a class="btn" href="#/today">退出</a></div>' +
+    '<div class="card"><div class="drill-head"><span class="step">第 ' + n + " / " + total + " 题</span>" +
+    '<span class="score">✓ ' + st.ok + "　✗ " + st.bad + "</span></div>" +
+    '<div class="drill-bar"><i style="width:' + Math.round((n - 1) / total * 100) + '%"></i></div>' +
+    '<div class="drill-q">' + esc(it.q) + "</div>" + opts + ans +
+    '<div class="drill-actions">' +
+    (st.revealed
+      ? '<button class="btn p" data-act="drill-next">下一题 <span class="kbd">Enter</span></button>'
+      : '<button class="btn p" data-act="drill-check"' + (st.chosen < 0 ? " disabled" : "") + '>确认答案 <span class="kbd">Enter</span></button>') +
+    "</div>" +
+    '<div class="small muted" style="margin-top:10px">键盘：<span class="kbd">1</span>—<span class="kbd">4</span> 选项，<span class="kbd">Enter</span> 确认 / 下一题</div>' +
+    "</div>";
+  updateNav("drill");
+}
+
+/* ============================================================
    11.5 视图：知识库（卡片索引 + 题库）
    ============================================================ */
 let libState = { tab: "cards", qsubj: "all", random: null, card: null, q: "", cq: "", clevel: "all", weakOnly: false };
@@ -1007,6 +1127,10 @@ function renderSprint(left, t) {
         '<div class="m">约 ' + x.m + " 分钟</div></div></label>";
     }).join("") + "</div>";
 
+  html += '<button class="cta" data-act="drill-start" style="width:100%;text-align:left;border:0;cursor:pointer">' +
+    '<div><div class="t">开始练 10 题</div><div class="s">碎片时间也能练 · 自动判对错</div></div>' +
+    '<span class="go">开始</span></button>';
+
   html += '<div class="grid g3">' +
     '<a class="kpi" href="#/retry"><div class="lab">错题重练</div><div class="val">' + due.length + ' <small>到期</small></div></a>' +
     '<a class="kpi" href="#/lib/quiz"><div class="lab">题库</div><div class="val">' + allQuestions().length + ' <small>题</small></div></a>' +
@@ -1054,6 +1178,10 @@ function renderToday() {
       '<div class="stat"><b>' + due.length + "</b> 到期错题</div>" +
       '<div class="stat"><b>' + weak + "</b> 薄弱知识点</div>" +
     "</div></div>";
+
+  html += '<button class="cta" data-act="drill-start" style="width:100%;text-align:left;border:0;cursor:pointer">' +
+    '<div><div class="t">开始练 10 题</div><div class="s">约 8 分钟 · 一题一屏 · 自动判对错、错题自动入库</div></div>' +
+    '<span class="go">开始</span></button>';
 
   html += '<div class="grid g3">' +
     '<a class="kpi" href="#/retry"><div class="lab">错题重练</div>' +
@@ -1150,6 +1278,7 @@ function route() {
   else if (page === "mock") renderMock();
   else if (page === "data") renderData();
   else if (page === "lib") renderLib(parts[1] || "cards", parts[2] || null);
+  else if (page === "drill") { if (!drillState.list.length) startDrill("random"); else renderDrill(); }
   else if (page === "retry") renderRetry();
   else if (page === "print") renderPrint();
   else renderWeek(currentWeek());
@@ -1382,6 +1511,29 @@ document.addEventListener("click", e => {
     if (lab) lab.textContent = ok ? "已记为：做对" : "已记为：做错，已入错题本";
     toast(ok ? "记了一次做对" : "已记做错，并加入错题本");
     updateNav("wrong");
+  } else if (act === "drill-start") {
+    startDrill("random");
+  } else if (act === "drill-opt") {
+    if (drillState.revealed) return;
+    drillState.chosen = parseInt(el.dataset.i, 10);
+    renderDrill();
+  } else if (act === "drill-check") {
+    if (drillState.chosen < 0) return;
+    const q = drillState.list[drillState.i];
+    const letter = String.fromCharCode(65 + drillState.chosen);
+    const ok = letter === q.it.a;
+    drillState.revealed = true;
+    drillState.ok += ok ? 1 : 0;
+    drillState.bad += ok ? 0 : 1;
+    drillRecord(q, ok);
+    renderDrill();
+  } else if (act === "drill-next") {
+    drillState.i++;
+    drillState.chosen = -1;
+    drillState.revealed = false;
+    renderDrill();
+  } else if (act === "drill-again") {
+    startDrill("random");
   } else if (act === "retry-shuffle") {
     renderRetry(true);
   } else if (act === "clevel") {
@@ -1489,6 +1641,24 @@ function pruneTasks() {
   });
   if (changed) save();
 }
+
+document.addEventListener("keydown", function (e) {
+  if (!/^#\/drill/.test(location.hash)) return;
+  if (e.key >= "1" && e.key <= "4") {
+    const i = parseInt(e.key, 10) - 1;
+    if (!drillState.revealed && i < (drillState.list[drillState.i] || { it: { opts: [] } }).it.opts.length) {
+      drillState.chosen = i; renderDrill();
+    }
+  } else if (e.key === "Enter") {
+    if (drillState.revealed) { drillState.i++; drillState.chosen = -1; drillState.revealed = false; renderDrill(); }
+    else if (drillState.chosen >= 0) {
+      const q = drillState.list[drillState.i];
+      const ok = String.fromCharCode(65 + drillState.chosen) === q.it.a;
+      drillState.revealed = true; drillState.ok += ok ? 1 : 0; drillState.bad += ok ? 0 : 1;
+      drillRecord(q, ok); renderDrill();
+    }
+  }
+});
 
 window.addEventListener("hashchange", route);
 pruneTasks();

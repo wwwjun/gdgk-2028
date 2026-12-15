@@ -336,3 +336,36 @@ table.tb td.num{font-variant-numeric:tabular-nums}
   .card{border:0;padding:0;margin:0 0 10px}
   .card-h h2{font-size:14px;margin:12px 0 6px}
 }
+
+/* 一题一屏练习 */
+.drill-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.drill-head .step{font-size:12px;color:var(--mut)}
+.drill-head .score{font-size:12px;color:var(--mut);margin-left:auto}
+.drill-bar{height:4px;background:#e8edf5;border-radius:4px;overflow:hidden;margin-bottom:14px}
+.drill-bar i{display:block;height:100%;background:linear-gradient(90deg,#60a5fa,#2e75b6);transition:width .25s}
+.drill-q{font-size:16px;line-height:1.7;margin-bottom:14px}
+.opt-btn{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:11px;
+  padding:11px 14px;margin-bottom:8px;font:inherit;font-size:14.5px;color:var(--ink);cursor:pointer;transition:.15s}
+.opt-btn:hover{border-color:#bcd0ea;background:#f8fbff}
+.opt-btn.sel{border-color:var(--blue);background:#eef5fd;box-shadow:0 0 0 3px #e3effb}
+.opt-btn.right{border-color:#7cc39b;background:#eefaf3}
+.opt-btn.wrong{border-color:#e0a29b;background:#fdf1ef}
+.opt-btn[disabled]{cursor:default}
+.drill-ans{margin-top:8px}
+.drill-ans .verdict{font-weight:700;margin-bottom:4px}
+.drill-ans .verdict.ok{color:var(--ok)}
+.drill-ans .verdict.no{color:var(--red)}
+.drill-ans .sol{font-size:13.5px;line-height:1.75;color:#33404f}
+.drill-actions{display:flex;gap:10px;margin-top:14px}
+.drill-actions .btn{flex:1;justify-content:center;padding:10px}
+.drill-summary{text-align:center;padding:18px 0}
+.drill-summary .big{font-size:34px;font-weight:700;color:var(--navy)}
+.drill-summary .sub{color:var(--mut);font-size:13px;margin:6px 0 16px}
+.kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font-size:11px;color:var(--mut);margin:0 2px}
+.cta{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#1f3864,#2e75b6);color:#fff;
+  border-radius:16px;padding:18px 20px;margin-bottom:14px}
+.cta .t{font-size:17px;font-weight:700}
+.cta .s{font-size:12.5px;color:#cfe0f5;margin-top:2px}
+.cta .go{margin-left:auto;background:#fff;color:#1f3864;border-radius:99px;padding:9px 18px;font-weight:700;font-size:14px;white-space:nowrap}
+.cta:hover{filter:brightness(1.05)}
+@media (max-width:640px){.cta{flex-wrap:wrap}.cta .go{width:100%;text-align:center;margin:10px 0 0}}
