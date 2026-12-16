@@ -52,7 +52,7 @@ function subjTag(s) {
 /* ============================================================
    2. 状态
    ============================================================ */
-const DEFAULT_STATE = { v: 1, tasks: {}, time: {}, wrong: [], mocks: [], reviews: {}, prac: {}, daily: {} };
+const DEFAULT_STATE = { v: 1, tasks: {}, time: {}, wrong: [], mocks: [], reviews: {}, prac: {}, daily: {}, ui: {} };
 let S = loadState();
 let storageOK = true;
 
@@ -700,15 +700,18 @@ function drillPool(mode) {
   return all;
 }
 
-function startDrill(mode) {
-  const pool = drillPool(mode).slice();
-  for (let i = pool.length - 1; i > 0; i--) {
+function startDrillList(list) {
+  const arr = list.slice();
+  for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+    const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
   }
-  const list = pool.slice(0, 10);
-  drillState = { list: list, i: 0, ans: list.map(function () { return null; }), pick: -1, t0: Date.now(), done: false };
+  drillState = { list: arr, i: 0, ans: arr.map(function () { return null; }), pick: -1, t0: Date.now(), done: false };
   if (location.hash === "#/drill") renderDrill(); else location.hash = "#/drill";
+}
+
+function startDrill(mode) {
+  startDrillList(drillPool(mode).slice(0, 10));
 }
 
 function drillRecord(q, ok) {
@@ -753,13 +756,28 @@ function renderDrill() {
   if (st.done) {
     const sec = Math.max(1, Math.round((Date.now() - st.t0) / 1000));
     const skipped = total - answered.length;
+    const wrongThis = [];
+    st.list.forEach(function (q, idx) { const a = st.ans[idx]; if (a && !a.ok) wrongThis.push(q); });
+    let wl = "";
+    if (wrongThis.length) {
+      wl = '<div class="card" style="text-align:left"><div class="card-h"><h2>本轮错题（' + wrongThis.length + "）</h2>" +
+        '<span class="right"><a href="#/retry">去错题本</a></span></div>' +
+        wrongThis.map(function (q, i) {
+          return '<div class="witem" style="padding:8px 0"><div class="top">' + subjTag(q.subj) +
+            "<span>" + esc(q.mod || kpTitle(q.card)) + "</span></div>" +
+            '<div class="q small">' + esc(q.it.q.slice(0, 60)) + "…　<b>答案 " + q.it.a + "</b></div></div>";
+        }).join("") + "</div>";
+    }
     main.innerHTML = '<div class="drill-wrap"><div class="card drill-summary"><div class="big">' + okN + " / " + total + "</div>" +
       '<div class="sub">答对 ' + okN + " · 答错 " + badN + (skipped ? " · 跳过 " + skipped : "") +
       " · 用时 " + Math.floor(sec / 60) + " 分 " + (sec % 60) + " 秒" +
       (total ? " · 正确率 " + Math.round(okN / total * 100) + "%" : "") + "</div>" +
-      '<div class="drill-actions"><button class="btn p" data-act="drill-again">再练 10 题</button>' +
+      '<div class="drill-actions">' +
+      (wrongThis.length ? '<button class="btn p" data-act="drill-retry-wrong">重练本轮错题</button>' : "") +
+      '<button class="btn" data-act="drill-again">再练 10 题</button>' +
       '<a class="btn" href="#/retry">重练错题</a></div>' +
-      '<div style="margin-top:12px"><a class="link" href="#/today">回今日</a></div></div></div>';
+      '<div style="margin-top:12px"><a class="link" href="#/today">回今日</a></div></div>' +
+      wl + "</div>";
     updateNav("drill");
     return;
   }
@@ -807,7 +825,8 @@ function renderDrill() {
   main.innerHTML =
     '<div class="drill-wrap">' +
     '<div class="page-head" style="margin-bottom:10px"><div><h1>练习</h1>' +
-    '<div class="sub">' + esc(q.mod || kpTitle(q.card)) + "</div></div>" +
+    '<div class="sub">' + esc(q.mod || kpTitle(q.card)) +
+    (q.card ? '　·　<a href="#/card/' + q.card + '">看讲解</a>' : "") + "</div></div>" +
     '<div class="spacer"></div><a class="btn" href="#/today">退出</a></div>' +
     '<div class="card"><div class="drill-head"><span class="step">第 ' + (st.i + 1) + " / " + total + " 题</span>" +
     '<span class="score">✓ ' + okN + "　✗ " + badN + "　已答 " + answered.length + "</span></div>" +
@@ -817,10 +836,41 @@ function renderDrill() {
     '<div class="drill-actions">' + prevBtn +
     (revealed ? "" : '<button class="btn p" data-act="drill-check"' + (st.pick < 0 ? " disabled" : "") + '>确认答案 <span class="kbd">Enter</span></button>') +
     nextBtn + "</div>" +
-    '<div class="small muted" style="margin-top:10px">键盘：<span class="kbd">1</span>—<span class="kbd">4</span> 选项，' +
-    '<span class="kbd">Enter</span> 确认，<span class="kbd">←</span> <span class="kbd">→</span> 上一题/下一题</div>' +
+    ((S.ui && S.ui.hideKeyHint) ? "" :
+      '<div class="small muted" style="margin-top:10px">键盘：<span class="kbd">1</span>—<span class="kbd">4</span> 选项，' +
+      '<span class="kbd">Enter</span> 确认，<span class="kbd">←</span> <span class="kbd">→</span> 上一题/下一题' +
+      '　<button class="link" data-act="hide-hint">不再提示</button></div>') +
     "</div></div>";
   updateNav("drill");
+}
+
+/* ============================================================
+   11.4.5 视图：知识卡详情
+   ============================================================ */
+function renderCard(id) {
+  const c = CARDS[id];
+  if (!c) { main.innerHTML = '<div class="card"><div class="empty">没有这张知识卡。</div></div>'; return; }
+  const weeks = cardWeeks()[id] || [];
+  const m = masteryOf(id);
+  let html = '<div class="page-head"><div><h1>' + c.title + "</h1>" +
+    '<div class="sub"><span class="dot ' + m.level + '"></span>' + m.label +
+    (m.tries ? "（练 " + m.tries + (m.acc != null ? " · 正确率 " + Math.round(m.acc * 100) + "%" : "") + "）" : "") +
+    (weeks.length ? "　·　用在第 " + weeks.join("、") + " 周" : "") + "</div></div>" +
+    '<div class="spacer"></div><a class="btn" href="#/lib">← 知识库</a></div>';
+
+  html += '<div class="card prose">';
+  (c.blocks || []).forEach(function (b) {
+    if (b.t === "quiz") return;
+    html += blockHTML(b);
+  });
+  html += "</div>";
+
+  html += '<div class="card" style="display:flex;gap:10px;flex-wrap:wrap">' +
+    '<a class="btn p" href="#/lib/quiz/' + id + '">练这个知识点的题 →</a>' +
+    (weeks.length ? '<a class="btn" href="#/pack/' + weeks[0] + "/" + id + '">回到第 ' + weeks[0] + " 周学习包</a>" : "") +
+    "</div>";
+  main.innerHTML = html;
+  updateNav("lib");
 }
 
 /* ============================================================
@@ -1302,6 +1352,7 @@ function route() {
   else if (page === "wrong") renderWrong();
   else if (page === "mock") renderMock();
   else if (page === "data") renderData();
+  else if (page === "card") renderCard(parts[1]);
   else if (page === "lib") renderLib(parts[1] || "cards", parts[2] || null);
   else if (page === "drill") { if (!drillState.list.length) startDrill("random"); else renderDrill(); }
   else if (page === "retry") renderRetry();
@@ -1536,6 +1587,12 @@ document.addEventListener("click", e => {
     if (lab) lab.textContent = ok ? "已记为：做对" : "已记为：做错，已入错题本";
     toast(ok ? "记了一次做对" : "已记做错，并加入错题本");
     updateNav("wrong");
+  } else if (act === "hide-hint") {
+    S.ui = S.ui || {}; S.ui.hideKeyHint = true; save(); renderDrill();
+  } else if (act === "drill-retry-wrong") {
+    const list = [];
+    drillState.list.forEach(function (q, idx) { const a = drillState.ans[idx]; if (a && !a.ok) list.push(q); });
+    if (list.length) startDrillList(list);
   } else if (act === "drill-start") {
     startDrill("random");
   } else if (act === "drill-opt") {
