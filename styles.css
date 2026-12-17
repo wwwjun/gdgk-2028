@@ -407,3 +407,8 @@ table.tb td.num{font-variant-numeric:tabular-nums}
 .qnum{border:1px solid var(--line);background:#fff;border-radius:6px;font-size:11.5px;padding:5px 0;cursor:pointer;color:var(--mut);font-variant-numeric:tabular-nums}
 .qnum.done{background:#e3eefb;border-color:#b9d4ef;color:#1d4ed8;font-weight:700}
 .qnum.cur{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+
+/* 按钮内的按键提示：提高对比度 */
+.btn .kbd{color:inherit;border-color:rgba(120,130,145,.4);background:rgba(120,130,145,.08)}
+.btn.p .kbd{color:#fff;border-color:rgba(255,255,255,.65);background:rgba(255,255,255,.2)}
+.btn.p[disabled] .kbd{color:#eaf1fb;border-color:rgba(255,255,255,.45)}
