@@ -544,6 +544,250 @@ function renderWrong() {
 }
 
 /* ============================================================
+   8.5 视图：模考模式（限时整卷）
+   ============================================================ */
+const EXAM_GROUPS = [
+  { key: "资料分析", cards: ["xc-ziliao-pingjun", "xc-ziliao-susuan"], n: 20, field: "p1" },
+  { key: "言语理解", cards: ["xc-chengyu", "xc-pianduan"], n: 15, field: "p3" },
+  { key: "判断推理", cards: ["xc-dingyi", "xc-luoji", "xc-jiaqiang", "xc-tuxing"], n: 25, field: "p2" },
+  { key: "政治理论", cards: ["xc-zhengzhi"], n: 10 },
+  { key: "数量关系", cards: ["xc-shuzi", "xc-gongcheng", "xc-paile"], n: 15 },
+  { key: "常识应用", cards: ["xc-changshi"], n: 5 }
+];
+
+let examState = null;
+let examTimer = null;
+
+function shuffleArr(a) {
+  const arr = a.slice();
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+
+function examBuild(mode) {
+  const all = allQuestions();
+  let list = [];
+  if (mode === "xc") {
+    EXAM_GROUPS.forEach(function (g) {
+      const pool = shuffleArr(all.filter(function (x) { return g.cards.indexOf(x.card) >= 0; }));
+      pool.slice(0, g.n).forEach(function (x) {
+        list.push({ q: x, grp: g.key, field: g.field || "" });
+      });
+    });
+  } else {
+    const pool = shuffleArr(all.filter(function (x) { return x.subj === "zf"; }));
+    pool.slice(0, 50).forEach(function (x) { list.push({ q: x, grp: "执法卷客观", field: "" }); });
+  }
+  return list;
+}
+
+function examStart(mode) {
+  const list = examBuild(mode);
+  examState = {
+    mode: mode, list: list, ans: list.map(function () { return null; }),
+    i: 0, t0: Date.now(), limit: mode === "xc" ? 90 * 60 : 55 * 60,
+    done: false
+  };
+  if (location.hash === "#/examrun") renderExamRun(); else location.hash = "#/examrun";
+  if (examTimer) clearInterval(examTimer);
+  examTimer = setInterval(examTick, 1000);
+}
+
+function examTick() {
+  if (!examState || examState.done) return;
+  const left = examState.limit - Math.floor((Date.now() - examState.t0) / 1000);
+  const el = document.getElementById("exTime");
+  if (left <= 0) {
+    if (el) el.textContent = "00:00";
+    examFinish(true);
+    return;
+  }
+  if (el) {
+    el.textContent = pad2(Math.floor(left / 60)) + ":" + pad2(left % 60);
+    el.classList.toggle("low", left <= 300);
+  }
+}
+
+function examFinish(force) {
+  if (!examState || examState.done) return;
+  if (!force) {
+    const un = examState.ans.filter(function (a) { return !a; }).length;
+    if (!confirm(un ? "还有 " + un + " 题未答，确定交卷？" : "确定交卷？")) return;
+  }
+  examState.done = true;
+  if (examTimer) { clearInterval(examTimer); examTimer = null; }
+  const st = examState;
+  st.ans.forEach(function (a, idx) {
+    if (a) a.ok = String.fromCharCode(65 + a.chosen) === st.list[idx].q.it.a;
+  });
+  const total = st.list.length;
+  const ok = st.ans.filter(function (a) { return a && a.ok; }).length;
+  const pct = Math.round(ok / total * 100);
+  const sec = Math.min(st.limit, Math.round((Date.now() - st.t0) / 1000));
+
+  // 按大组统计
+  const grp = {};
+  st.list.forEach(function (it, idx) {
+    const a = st.ans[idx];
+    grp[it.grp] = grp[it.grp] || { n: 0, ok: 0 };
+    grp[it.grp].n++;
+    if (a && a.ok) grp[it.grp].ok++;
+  });
+  const rates = {};
+  Object.keys(grp).forEach(function (k) { rates[k] = Math.round(grp[k].ok / grp[k].n * 100); });
+
+  // 记入错题本（去重）
+  const added = [];
+  st.list.forEach(function (it, idx) {
+    const a = st.ans[idx];
+    if (!a || a.ok) return;
+    const qt = it.q.it.q;
+    const exists = (S.wrong || []).some(function (x) { return (x.q || x.note || "").indexOf(qt.slice(0, 20)) === 0; });
+    if (!exists) {
+      S.wrong.push({
+        id: uid(), date: todayISO(), subject: it.q.subj || "xc", module: it.q.mod || "", source: "模考",
+        reason: "知识盲区", note: qt + "\n（待补：正确思路）", mastered: false,
+        card: it.q.card, kp: kpTitle(it.q.card), q: qt,
+        streak: 0, next: iso(addDays(parseISO(todayISO()), 1))
+      });
+      added.push(it.q);
+    }
+  });
+
+  // 记入模考记录
+  S.mocks.push({
+    id: uid(), date: todayISO(), type: st.mode === "xc" ? "行测" : "执法卷",
+    total: pct,
+    p1: rates["资料分析"] != null ? rates["资料分析"] : "",
+    p2: rates["判断推理"] != null ? rates["判断推理"] : "",
+    p3: rates["言语理解"] != null ? rates["言语理解"] : "",
+    note: "模考模式：" + ok + "/" + total + "，用时 " + Math.floor(sec / 60) + " 分 " + (sec % 60) + " 秒；错题入本 " + added.length + " 道"
+  });
+  save();
+  updateNav("mock");
+  renderExamResult(ok, total, pct, sec);
+}
+
+function renderExamResult(ok, total, pct, sec) {
+  const st = examState;
+  const grp = {};
+  st.list.forEach(function (it, idx) {
+    const a = st.ans[idx];
+    grp[it.grp] = grp[it.grp] || { n: 0, ok: 0 };
+    grp[it.grp].n++;
+    if (a && a.ok) grp[it.grp].ok++;
+  });
+  const wrong = [];
+  let skipped = 0;
+  st.list.forEach(function (it, idx) {
+    const a = st.ans[idx];
+    if (!a) { skipped++; return; }
+    if (!a.ok) wrong.push({ it: it, ans: a });
+  });
+
+  let html = '<div class="drill-wrap">' +
+    '<div class="card drill-summary"><div class="big">' + pct + ' <small>分</small></div>' +
+    '<div class="sub">' + (st.mode === "xc" ? "行测整卷 90 题" : "执法卷客观 50 题") +
+    " · 答对 " + ok + " / " + total + " · 用时 " + Math.floor(sec / 60) + " 分 " + (sec % 60) + " 秒" +
+    " · 已记入模考记录</div>" +
+    '<div class="drill-actions"><button class="btn p" data-act="exam-again" data-mode="' + st.mode + '">再考一次</button>' +
+    '<a class="btn" href="#/mock">看模考记录</a></div></div>';
+
+  html += '<div class="card"><div class="card-h"><h2>模块得分</h2></div><table class="tb"><thead><tr><th>模块</th><th>题数</th><th>答对</th><th>正确率</th></tr></thead><tbody>' +
+    Object.keys(grp).map(function (k) {
+      return "<tr><td>" + k + "</td><td>" + grp[k].n + "</td><td>" + grp[k].ok + "</td><td><b>" +
+        Math.round(grp[k].ok / grp[k].n * 100) + "%</b></td></tr>";
+    }).join("") + "</tbody></table></div>";
+
+  if (wrong.length) {
+    html += '<div class="card"><div class="card-h"><h2>错题（' + wrong.length + "）</h2>" +
+      '<span class="right">已自动加入错题本</span></div>' +
+      wrong.slice(0, 30).map(function (o) {
+        return '<div class="witem" style="padding:8px 0"><div class="top">' + subjTag(o.it.q.subj) +
+          "<span>" + esc(o.it.q.mod || kpTitle(o.it.q.card)) + "</span></div>" +
+          '<div class="q small">' + esc(o.it.q.it.q.slice(0, 70)) + "…　<b>答案 " + o.it.q.it.a + "</b></div></div>";
+      }).join("") +
+      (wrong.length > 30 ? '<div class="small muted">仅显示前 30 道，完整错题见错题本。</div>' : "") + "</div>";
+  }
+
+  html += '<div class="card" style="display:flex;gap:10px;flex-wrap:wrap">' +
+    '<a class="btn" href="#/today">回今日</a><a class="btn" href="#/retry">重练错题</a>' +
+    '<a class="btn" href="#/exam">再选一套</a></div></div>';
+  main.innerHTML = html;
+  updateNav("mock");
+}
+
+function renderExamHome() {
+  const qs = allQuestions();
+  main.innerHTML = '<div class="page-head"><div><h1>模考模式</h1>' +
+    '<div class="sub">按真实时间做整套：倒计时、一题一屏、题卡跳转，交卷自动判分并记入模考记录。</div></div></div>' +
+    '<div class="grid g2">' +
+    '<div class="card"><div class="card-h"><h2>行测整卷</h2><span class="tag">90 题 · 90 分钟</span></div>' +
+    '<p class="small muted">配比：资料 20、言语 15、判断 25、政治 10、数量 15、常识 5；按推荐答题顺序出卷。</p>' +
+    '<button class="btn p" data-act="exam-start" data-mode="xc">开始行测整卷</button></div>' +
+    '<div class="card"><div class="card-h"><h2>执法卷客观</h2><span class="tag">50 题 · 55 分钟</span></div>' +
+    '<p class="small muted">从执法卷题库随机抽 50 题（不含申论），练客观题速度与正确率。</p>' +
+    '<button class="btn p" data-act="exam-start" data-mode="zf">开始执法卷客观</button></div>' +
+    '</div>' +
+    '<div class="card"><div class="card-h"><h2>提示</h2></div><ul class="small" style="margin:0;padding-left:20px;line-height:1.9">' +
+    "<li>交卷前不显示对错；交卷后给总分、各模块正确率、错题列表。</li>" +
+    "<li>错题自动进错题本；成绩自动写入「模考记录」，不用手填。</li>" +
+    "<li>时间到会自动交卷。</li>" +
+    "<li>题库共 " + qs.length + " 题，行测整卷每次随机抽题，可反复练。</li></ul></div>";
+  updateNav("mock");
+}
+
+function renderExamRun() {
+  const st = examState;
+  if (!st) { location.hash = "#/exam"; return; }
+  if (st.done) return;
+
+  const total = st.list.length;
+  const it = st.list[st.i];
+  const q = it.q;
+  const cur = st.ans[st.i];
+  const picked = cur ? cur.chosen : -1;
+
+  const opts = q.it.opts.map(function (o, idx) {
+    const letter = String.fromCharCode(65 + idx);
+    let cls = "opt-btn" + (picked === idx ? " sel" : "");
+    return '<button class="' + cls + '" data-act="exam-opt" data-i="' + idx + '">' + esc(o) + "</button>";
+  }).join("");
+
+  const grid = st.list.map(function (_, idx) {
+    const a = st.ans[idx];
+    let cls = "qnum" + (a ? " done" : "") + (idx === st.i ? " cur" : "");
+    return '<button class="' + cls + '" data-act="exam-goto" data-i="' + idx + '">' + (idx + 1) + "</button>";
+  }).join("");
+
+  main.innerHTML = '<div class="exam-head">' +
+    '<div><div class="small muted">' + (st.mode === "xc" ? "行测整卷（90 题 / 90 分钟）" : "执法卷客观（50 题 / 55 分钟）") + "</div>" +
+    '<div class="exam-time" id="exTime">' + pad2(Math.floor(st.limit / 60)) + ":" + pad2(st.limit % 60) + "</div></div>" +
+    '<div class="spacer"></div>' +
+    '<div class="small muted" style="margin-right:12px">已答 ' + st.ans.filter(Boolean).length + " / " + total + "</div>" +
+    '<button class="btn danger" data-act="exam-submit">交卷</button></div>' +
+
+    '<div class="exam-body"><div class="card exam-q"><div class="drill-head"><span class="step">第 ' + (st.i + 1) + " / " + total + " 题</span>" +
+    '<span class="score">' + it.grp + "</span></div>" +
+    '<div class="drill-q">' + esc(q.it.q) + "</div>" +
+    '<div class="small muted" style="margin-bottom:10px">' + esc(q.mod || kpTitle(q.card)) + "</div>" +
+    opts +
+    '<div class="drill-actions">' +
+    '<button class="btn" data-act="exam-prev"' + (st.i === 0 ? " disabled" : "") + '>← 上一题</button>' +
+    '<button class="btn"' + (st.i === total - 1 ? " disabled" : "") + ' data-act="exam-next">下一题 →</button>' +
+    "</div>" +
+    '<div class="small muted" style="margin-top:10px">键盘：<span class="kbd">1</span>—<span class="kbd">4</span> 选项，' +
+    '<span class="kbd">←</span> <span class="kbd">→</span> 切题；交卷后统一判分</div></div>' +
+
+    '<div class="card exam-nav"><div class="card-h"><h2>题卡</h2><span class="tag">点题号跳转</span></div>' +
+    '<div class="qgrid">' + grid + "</div></div></div>";
+  updateNav("mock");
+}
+
+/* ============================================================
    9. 视图：模考
    ============================================================ */
 function renderMock() {
@@ -1291,8 +1535,8 @@ function renderToday() {
       '<div class="val">' + allQuestions().length + ' <small>题</small></div></a>' +
     '<a class="kpi" href="#/week/' + w + '"><div class="lab">本周学习包</div>' +
       '<div class="val">' + (units.length - todo.length) + " / " + units.length + "</div></a>" +
-    '<a class="kpi" href="#/mock"><div class="lab">模考记录</div>' +
-      '<div class="val">' + S.mocks.length + ' <small>次</small></div></a>' +
+    '<a class="kpi" href="#/exam"><div class="lab">模考模式</div>' +
+      '<div class="val">' + allQuestions().length + ' <small>题可用</small></div></a>' +
     "</div>";
 
   main.innerHTML = hero +
@@ -1344,6 +1588,7 @@ function route() {
   const parts = h.split("/").filter(Boolean);
   const page = parts[0] || "week";
   const arg = parts[1] ? parseInt(parts[1], 10) : null;
+  if (examTimer && page !== "examrun") { clearInterval(examTimer); examTimer = null; }
   storageWarn();
   if (page === "today" || page === "") renderToday();
   else if (page === "week") renderWeek(arg || currentWeek());
@@ -1351,6 +1596,8 @@ function route() {
   else if (page === "pack") renderPack(arg || currentWeek());
   else if (page === "wrong") renderWrong();
   else if (page === "mock") renderMock();
+  else if (page === "exam") renderExamHome();
+  else if (page === "examrun") { if (examState && examState.done) location.hash = "#/exam"; else renderExamRun(); }
   else if (page === "data") renderData();
   else if (page === "card") renderCard(parts[1]);
   else if (page === "lib") renderLib(parts[1] || "cards", parts[2] || null);
@@ -1587,6 +1834,22 @@ document.addEventListener("click", e => {
     if (lab) lab.textContent = ok ? "已记为：做对" : "已记为：做错，已入错题本";
     toast(ok ? "记了一次做对" : "已记做错，并加入错题本");
     updateNav("wrong");
+  } else if (act === "exam-start") {
+    examStart(el.dataset.mode || "xc");
+  } else if (act === "exam-opt") {
+    if (!examState || examState.done) return;
+    examState.ans[examState.i] = { chosen: parseInt(el.dataset.i, 10) };
+    renderExamRun();
+  } else if (act === "exam-prev") {
+    if (examState && examState.i > 0) { examState.i--; renderExamRun(); }
+  } else if (act === "exam-next") {
+    if (examState && examState.i < examState.list.length - 1) { examState.i++; renderExamRun(); }
+  } else if (act === "exam-goto") {
+    if (examState) { examState.i = parseInt(el.dataset.i, 10); renderExamRun(); }
+  } else if (act === "exam-submit") {
+    examFinish(false);
+  } else if (act === "exam-again") {
+    examStart(el.dataset.mode || "xc");
   } else if (act === "hide-hint") {
     S.ui = S.ui || {}; S.ui.hideKeyHint = true; save(); renderDrill();
   } else if (act === "drill-retry-wrong") {
@@ -1728,6 +1991,23 @@ function pruneTasks() {
 }
 
 document.addEventListener("keydown", function (e) {
+  if (/^#\/examrun/.test(location.hash) && examState && !examState.done) {
+    if (e.key >= "1" && e.key <= "4") {
+      const idx = parseInt(e.key, 10) - 1;
+      if (idx < examState.list[examState.i].q.it.opts.length) {
+        examState.ans[examState.i] = { chosen: idx };
+        renderExamRun();
+      }
+      e.preventDefault();
+    } else if (e.key === "ArrowLeft") {
+      if (examState.i > 0) { examState.i--; renderExamRun(); }
+      e.preventDefault();
+    } else if (e.key === "ArrowRight") {
+      if (examState.i < examState.list.length - 1) { examState.i++; renderExamRun(); }
+      e.preventDefault();
+    }
+    return;
+  }
   if (!/^#\/drill/.test(location.hash)) return;
   const st = drillState;
   if (!st.list.length || st.done) return;
