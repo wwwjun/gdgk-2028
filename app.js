@@ -1486,21 +1486,27 @@ function renderToday() {
   const weak = mc.red + mc.yellow;
   const day = (S.daily || {})[t] || { ok: 0, bad: 0 };
   const tot = day.ok + day.bad;
+  const acc = tot ? Math.round(day.ok / tot * 100) : null;
+  const mins = Math.round(((S.time || {})[t] || 0) / 60);
 
   const hero = '<div class="hero"><div class="eyebrow">' + fmtCN(t) + " · " + p.name + "</div>" +
     "<h1>今天</h1>" +
-    '<div class="dates">第 ' + w + " 周 · 距笔试 " + Math.abs(daysToExam()) + " 天</div>" +
+    '<div class="dates">第 ' + w + " 周 · 距笔试 " + Math.abs(left) + " 天</div>" +
     '<div class="row">' +
-      '<div class="stat"><b>' + todo.length + " / " + units.length + "</b> 本周待完成</div>" +
+      '<div class="stat"><b>' + (units.length - todo.length) + " / " + units.length + "</b> 本周里程碑</div>" +
       '<div class="stat"><b>' + due.length + "</b> 到期错题</div>" +
       '<div class="stat"><b>' + weak + "</b> 薄弱知识点</div>" +
     "</div></div>";
 
   const cta = '<button class="cta" data-act="drill-start">' +
-    '<div><div class="t">开始练 10 题</div><div class="s">约 8 分钟 · 一题一屏 · 自动判对错、错题自动入库</div></div>' +
-    '<span class="go">开始</span></button>';
+    '<div><div class="t">开始练 10 题</div><div class="s">约 8 分钟 · 一题一屏 · 自动判对错</div></div>' +
+    '<span class="go">开始</span></button>' +
+    '<div class="quickrow">' +
+    '<a class="qbtn" href="#/retry">错题重练</a>' +
+    '<a class="qbtn" href="#/lib">知识库 · 题库</a>' +
+    "</div>";
 
-  const milestones = '<div class="card"><div class="card-h"><h2>本周里程碑</h2><span class="tag">还剩 ' + todo.length + " 项</span>" +
+  const milestones = '<div class="card"><div class="card-h"><h2>本周里程碑</h2>' +
     '<span class="right"><a href="#/week/' + w + '">看学习包 →</a></span></div>' +
     units.map(function (u) {
       const done = isDone(u.id);
@@ -1509,39 +1515,31 @@ function renderToday() {
         '<div class="m">达标：' + criterion(u.s, u.t) + "</div></div></label>";
     }).join("") + "</div>";
 
-  let dueCard = "";
-  if (due.length) {
-    dueCard = '<div class="card"><div class="card-h"><h2>到期错题（' + due.length + '）</h2>' +
-      '<span class="right"><a href="#/retry">去重练 →</a></span></div>' +
-      due.slice(0, 5).map(function (x) {
-        return '<div class="witem" style="padding:8px 0"><div class="top">' + subjTag(x.subject) +
-          "<span>" + esc(x.kp || x.module || "未归类") + "</span><span>·</span><span>连对 " + (x.streak || 0) + "/3</span></div>" +
-          '<div class="q small">' + esc((x.q || x.note || "").slice(0, 60)) + "…</div></div>";
-      }).join("") + "</div>";
-  }
-
-  const stats = '<div class="card"><div class="card-h"><h2>今天做了什么</h2><span class="right">' +
-    (tot ? "正确率 " + Math.round(day.ok / tot * 100) + "%" : "还没开始") + "</span></div>" +
-    '<div class="grid g3">' +
+  const stats = '<div class="card"><div class="card-h"><h2>今日数据</h2><span class="right">' +
+    (acc == null ? "还没开始" : "正确率 " + acc + "%") + "</span></div>" +
+    '<div class="grid g2">' +
     '<div class="kpi"><div class="lab">练题</div><div class="val">' + tot + ' <small>题次</small></div></div>' +
-    '<div class="kpi"><div class="lab">计时</div><div class="val">' + Math.round(((S.time || {})[t] || 0) / 60) + ' <small>分钟</small></div></div>' +
-    '<div class="kpi"><div class="lab">未掌握</div><div class="val">' + active.length + ' <small>错题</small></div></div>' +
+    '<div class="kpi"><div class="lab">计时</div><div class="val">' + mins + ' <small>分钟</small></div></div>' +
+    '<div class="kpi"><div class="lab">正确率</div><div class="val">' + (acc == null ? "—" : acc + "<small>%</small>") + "</div></div>" +
+    '<div class="kpi"><div class="lab">错题本</div><div class="val">' + active.length + ' <small>未掌握</small></div></div>' +
     "</div></div>";
 
-  const entries = '<div class="grid g2">' +
-    '<a class="kpi" href="#/retry"><div class="lab">错题重练</div>' +
-      '<div class="val">' + due.length + ' <small>到期</small></div></a>' +
-    '<a class="kpi" href="#/lib/quiz"><div class="lab">题库</div>' +
-      '<div class="val">' + allQuestions().length + ' <small>题</small></div></a>' +
-    '<a class="kpi" href="#/week/' + w + '"><div class="lab">本周学习包</div>' +
-      '<div class="val">' + (units.length - todo.length) + " / " + units.length + "</div></a>" +
-    '<a class="kpi" href="#/exam"><div class="lab">模考模式</div>' +
-      '<div class="val">' + allQuestions().length + ' <small>题可用</small></div></a>' +
-    "</div>";
+  let dueCard = '<div class="card"><div class="card-h"><h2>到期错题</h2>' +
+    '<span class="right"><a href="#/retry">去重练 →</a></span></div>';
+  if (!due.length) {
+    dueCard += '<div class="muted small" style="padding:6px 0">今天没有到期的错题。想主动练可以点「去重练」。</div>';
+  } else {
+    dueCard += due.slice(0, 5).map(function (x) {
+      return '<div class="duerow"><span class="dot-step ' + (x.streak ? "ok" : "bad") + '"></span>' +
+        '<span class="dq">' + esc(x.kp || x.module || "未归类") + "</span>" +
+        '<span class="dm">连对 ' + (x.streak || 0) + "/3</span></div>";
+    }).join("") + (due.length > 5 ? '<div class="small muted" style="margin-top:6px">还有 ' + (due.length - 5) + " 道……</div>" : "");
+  }
+  dueCard += "</div>";
 
   main.innerHTML = hero +
-    '<div class="today-cols"><div class="col">' + cta + milestones + dueCard + "</div>" +
-    '<div class="col">' + stats + entries + "</div></div>";
+    '<div class="today-cols"><div class="col">' + cta + milestones + "</div>" +
+    '<div class="col">' + stats + dueCard + "</div></div>";
   updateNav("today");
 }
 

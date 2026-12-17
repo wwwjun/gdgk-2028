@@ -412,3 +412,25 @@ table.tb td.num{font-variant-numeric:tabular-nums}
 .btn .kbd{color:inherit;border-color:rgba(120,130,145,.4);background:rgba(120,130,145,.08)}
 .btn.p .kbd{color:#fff;border-color:rgba(255,255,255,.65);background:rgba(255,255,255,.2)}
 .btn.p[disabled] .kbd{color:#eaf1fb;border-color:rgba(255,255,255,.45)}
+
+/* 今日页：快速入口与到期列表 */
+.quickrow{display:flex;gap:10px;margin-bottom:14px}
+.qbtn{flex:1;display:block;background:#fff;border:1px solid var(--line);border-radius:11px;padding:10px 14px;font-size:13px;color:#41506a;line-height:1.5}
+.qbtn b{color:var(--navy);font-size:15px;margin-right:4px}
+.qbtn:hover{border-color:#bcd0ea;background:#f8fbff}
+.duerow{display:flex;align-items:center;gap:8px;padding:8px 2px;border-top:1px solid #eef2f7}
+.duerow:first-of-type{border-top:0}
+.duerow .dot-step{flex:0 0 auto;width:8px;height:8px;border-radius:50%}
+.duerow .dq{font-size:13px;color:#33404f;overflow:hidden;white-space:nowrap;flex:1}
+.duerow .dm{font-size:12px;color:var(--mut);white-space:nowrap}
+@media (max-width:640px){.quickrow{flex-direction:column}}
+
+/* 今日页 CTA 占满一列 */
+.cta{width:100%}
+
+@media (max-width:640px){
+  .cta{flex-wrap:nowrap;padding:16px 16px}
+  .cta .t{font-size:16px}
+  .cta .s{font-size:12px}
+  .cta .go{width:auto;margin:0 0 0 auto;padding:8px 14px;font-size:13px}
+}
