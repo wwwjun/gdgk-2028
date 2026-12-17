@@ -1062,8 +1062,8 @@ function renderDrill() {
   const prevBtn = '<button class="btn" data-act="drill-prev"' + (st.i === 0 ? " disabled" : "") + '>← 上一题</button>';
   const nextBtn = revealed
     ? (isLast
-      ? '<button class="btn p" data-act="drill-finish">完成 <span class="kbd">Enter</span></button>'
-      : '<button class="btn p" data-act="drill-next">下一题 → <span class="kbd">Enter</span></button>')
+      ? '<button class="btn p" data-act="drill-finish">完成</button>'
+      : '<button class="btn p" data-act="drill-next">下一题 →</button>')
     : '<button class="btn" data-act="drill-skip">跳过 →</button>';
 
   main.innerHTML =
@@ -1078,7 +1078,7 @@ function renderDrill() {
     '<div class="drill-bar"><i style="width:' + Math.round(answered.length / total * 100) + '%"></i></div>' +
     '<div class="drill-q">' + esc(it.q) + "</div>" + opts + ansHtml +
     '<div class="drill-actions">' + prevBtn +
-    (revealed ? "" : '<button class="btn p" data-act="drill-check"' + (st.pick < 0 ? " disabled" : "") + '>确认答案 <span class="kbd">Enter</span></button>') +
+    (revealed ? "" : '<button class="btn p" data-act="drill-check"' + (st.pick < 0 ? " disabled" : "") + '>确认答案</button>') +
     nextBtn + "</div>" +
     ((S.ui && S.ui.hideKeyHint) ? "" :
       '<div class="small muted" style="margin-top:10px">键盘：<span class="kbd">1</span>—<span class="kbd">4</span> 选项，' +
