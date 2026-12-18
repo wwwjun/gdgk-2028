@@ -95,7 +95,7 @@ article h2{
 article h3{font-size:17px;margin:24px 0 10px;color:var(--navy)}
 article p{margin:9px 0 14px}
 article strong{color:var(--navy)}
-article a{color:var(--blue);border-bottom:1px solid rgba(37,99,201,.25);word-break:break-all;overwraps:anywhere}
+article a{color:var(--blue);border-bottom:1px solid rgba(37,99,201,.25);word-break:break-all;overflow-wrap:anywhere}
 article a:hover{border-bottom-color:var(--blue)}
 article ul,article ol{padding-left:1.45em;margin:8px 0 16px}
 article li{margin:6px 0}
